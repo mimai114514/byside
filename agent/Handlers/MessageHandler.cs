@@ -1,0 +1,245 @@
+using System.Text.Json;
+using BysideAgent.Models;
+using BysideAgent.Services;
+using Fleck;
+
+namespace BysideAgent.Handlers;
+
+/// <summary>
+/// WebSocket 消息处理器 - 分发和处理来自客户端的请求
+/// </summary>
+public class MessageHandler
+{
+    private readonly AudioService _audioService;
+    private readonly MediaService _mediaService;
+    private readonly MediaInfoService _mediaInfoService;
+    private readonly PerformanceService _performanceService;
+    private readonly ScreenCaptureService _screenCaptureService;
+
+    private readonly JsonSerializerOptions _jsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        WriteIndented = false
+    };
+
+    public MessageHandler(
+        AudioService audioService,
+        MediaService mediaService,
+        MediaInfoService mediaInfoService,
+        PerformanceService performanceService,
+        ScreenCaptureService screenCaptureService)
+    {
+        _audioService = audioService;
+        _mediaService = mediaService;
+        _mediaInfoService = mediaInfoService;
+        _performanceService = performanceService;
+        _screenCaptureService = screenCaptureService;
+    }
+
+    /// <summary>
+    /// 处理收到的消息
+    /// </summary>
+    public async Task<string> HandleMessage(string message, IWebSocketConnection socket)
+    {
+        try
+        {
+            var request = JsonSerializer.Deserialize<RequestMessage>(message, _jsonOptions);
+            if (request == null)
+            {
+                return CreateErrorResponse(null, "无效的消息格式");
+            }
+
+            Console.WriteLine($"[Handler] 收到请求: {request.Action}");
+
+            return request.Action.ToLower() switch
+            {
+                // 音频相关
+                "getaudiosessions" => HandleGetAudioSessions(request),
+                "setvolume" => HandleSetVolume(request),
+                "setmute" => HandleSetMute(request),
+                "getmastervolume" => HandleGetMasterVolume(request),
+                "setmastervolume" => HandleSetMasterVolume(request),
+
+                // 媒体控制
+                "playpause" => HandleMediaControl(request, () => _mediaService.PlayPause()),
+                "nexttrack" => HandleMediaControl(request, () => _mediaService.NextTrack()),
+                "previoustrack" => HandleMediaControl(request, () => _mediaService.PreviousTrack()),
+                "stop" => HandleMediaControl(request, () => _mediaService.Stop()),
+                "volumeup" => HandleMediaControl(request, () => _mediaService.VolumeUp()),
+                "volumedown" => HandleMediaControl(request, () => _mediaService.VolumeDown()),
+                "getmediainfo" => await HandleGetMediaInfo(request),
+
+                // 性能监控
+                "getperformance" => HandleGetPerformance(request),
+
+                // 屏幕截图
+                "capturescreen" => HandleCaptureScreen(request),
+
+                // 心跳
+                "ping" => HandlePing(request),
+
+                _ => CreateErrorResponse(request.Id, $"未知的操作: {request.Action}")
+            };
+        }
+        catch (JsonException ex)
+        {
+            Console.WriteLine($"[Handler] JSON 解析错误: {ex.Message}");
+            return CreateErrorResponse(null, "JSON 解析错误");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[Handler] 处理错误: {ex.Message}");
+            return CreateErrorResponse(null, ex.Message);
+        }
+    }
+
+    #region 音频处理
+
+    private string HandleGetAudioSessions(RequestMessage request)
+    {
+        var sessions = _audioService.GetAudioSessions();
+        return CreateSuccessResponse(request.Id, "getAudioSessions", sessions);
+    }
+
+    private string HandleSetVolume(RequestMessage request)
+    {
+        if (request.Payload == null ||
+            !request.Payload.TryGetValue("processId", out var pidObj) ||
+            !request.Payload.TryGetValue("volume", out var volObj))
+        {
+            return CreateErrorResponse(request.Id, "缺少 processId 或 volume 参数");
+        }
+
+        // 正确解析 JsonElement
+        var processId = ((JsonElement)pidObj).GetInt32();
+        var volume = ((JsonElement)volObj).GetSingle();
+
+        var success = _audioService.SetSessionVolume(processId, volume);
+        return success
+            ? CreateSuccessResponse(request.Id, "setVolume", new { processId, volume })
+            : CreateErrorResponse(request.Id, "设置音量失败");
+    }
+
+    private string HandleSetMute(RequestMessage request)
+    {
+        if (request.Payload == null ||
+            !request.Payload.TryGetValue("processId", out var pidObj) ||
+            !request.Payload.TryGetValue("mute", out var muteObj))
+        {
+            return CreateErrorResponse(request.Id, "缺少 processId 或 mute 参数");
+        }
+
+        // 正确解析 JsonElement
+        var processId = ((JsonElement)pidObj).GetInt32();
+        var mute = ((JsonElement)muteObj).GetBoolean();
+
+        var success = _audioService.SetSessionMute(processId, mute);
+        return success
+            ? CreateSuccessResponse(request.Id, "setMute", new { processId, mute })
+            : CreateErrorResponse(request.Id, "设置静音失败");
+    }
+
+    private string HandleGetMasterVolume(RequestMessage request)
+    {
+        return CreateSuccessResponse(request.Id, "getMasterVolume", new
+        {
+            volume = _audioService.MasterVolume,
+            muted = _audioService.MasterMute
+        });
+    }
+
+    private string HandleSetMasterVolume(RequestMessage request)
+    {
+        if (request.Payload == null ||
+            !request.Payload.TryGetValue("volume", out var volObj))
+        {
+            return CreateErrorResponse(request.Id, "缺少 volume 参数");
+        }
+
+        // 正确解析 JsonElement
+        _audioService.MasterVolume = ((JsonElement)volObj).GetSingle();
+        return CreateSuccessResponse(request.Id, "setMasterVolume", new { volume = _audioService.MasterVolume });
+    }
+
+    #endregion
+
+    #region 媒体控制
+
+    private string HandleMediaControl(RequestMessage request, Action action)
+    {
+        action();
+        return CreateSuccessResponse(request.Id, request.Action, null);
+    }
+
+    private async Task<string> HandleGetMediaInfo(RequestMessage request)
+    {
+        var info = await _mediaInfoService.GetCurrentMediaInfoAsync();
+        return CreateSuccessResponse(request.Id, "getMediaInfo", info);
+    }
+
+    #endregion
+
+    #region 性能监控
+
+    private string HandleGetPerformance(RequestMessage request)
+    {
+        var info = _performanceService.GetPerformanceInfo();
+        return CreateSuccessResponse(request.Id, "getPerformance", info);
+    }
+
+    #endregion
+
+    #region 屏幕截图
+
+    private string HandleCaptureScreen(RequestMessage request)
+    {
+        var quality = 75;
+        if (request.Payload?.TryGetValue("quality", out var qualityObj) == true)
+        {
+            // 正确解析 JsonElement
+            quality = ((JsonElement)qualityObj).GetInt32();
+        }
+
+        var base64 = _screenCaptureService.CaptureScreenBase64(quality);
+        return CreateSuccessResponse(request.Id, "captureScreen", new { image = base64 });
+    }
+
+    #endregion
+
+    #region 心跳
+
+    private string HandlePing(RequestMessage request)
+    {
+        return CreateSuccessResponse(request.Id, "pong", new { timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() });
+    }
+
+    #endregion
+
+    #region 响应构建
+
+    private string CreateSuccessResponse(string? id, string action, object? data)
+    {
+        var response = new ResponseMessage
+        {
+            Id = id,
+            Action = action,
+            Success = true,
+            Data = data
+        };
+        return JsonSerializer.Serialize(response, _jsonOptions);
+    }
+
+    private string CreateErrorResponse(string? id, string error)
+    {
+        var response = new ResponseMessage
+        {
+            Id = id,
+            Action = "error",
+            Success = false,
+            Error = error
+        };
+        return JsonSerializer.Serialize(response, _jsonOptions);
+    }
+
+    #endregion
+}
