@@ -169,7 +169,7 @@ class _VolumeScreenState extends State<VolumeScreen> {
     final isPinned = provider.isAppPinned(session.processName);
 
     return Card(
-      key: ValueKey(session.processId),
+      key: ValueKey(session.sessionId),
       margin: const EdgeInsets.only(bottom: 8),
       child: Padding(
         padding: const EdgeInsets.all(12),

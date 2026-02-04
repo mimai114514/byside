@@ -64,6 +64,17 @@ public class AudioService : IDisposable
                 // 跳过系统进程
                 if (processId == 0) continue;
 
+                var sessionId = session.GetSessionIdentifier ?? processId.ToString();
+                
+                // 跳过 Windows 内部音频会话（路由/环回会话，SessionId 中包含 |#）
+                if (sessionId.Contains("|#"))
+                {
+                    Console.WriteLine($"[AudioService] 跳过系统内部会话: ProcessId={processId}");
+                    continue;
+                }
+
+                Console.WriteLine($"[AudioService] 发现会话: SessionId={sessionId}, ProcessId={processId}");
+
                 activeProcessIds.Add(processId);
 
                 try
