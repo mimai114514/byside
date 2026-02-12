@@ -134,3 +134,32 @@ class MediaInfo {
 
   bool get hasInfo => title.isNotEmpty || artist.isNotEmpty;
 }
+
+/// OBS 状态信息
+class ObsStatus {
+  final bool isRecording;
+  final bool isRecordingPaused;
+  final String recordTimecode;
+  final bool isReplayBufferActive;
+
+  ObsStatus({
+    this.isRecording = false,
+    this.isRecordingPaused = false,
+    this.recordTimecode = '00:00:00',
+    this.isReplayBufferActive = false,
+  });
+
+  ObsStatus copyWith({
+    bool? isRecording,
+    bool? isRecordingPaused,
+    String? recordTimecode,
+    bool? isReplayBufferActive,
+  }) {
+    return ObsStatus(
+      isRecording: isRecording ?? this.isRecording,
+      isRecordingPaused: isRecordingPaused ?? this.isRecordingPaused,
+      recordTimecode: recordTimecode ?? this.recordTimecode,
+      isReplayBufferActive: isReplayBufferActive ?? this.isReplayBufferActive,
+    );
+  }
+}

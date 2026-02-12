@@ -8,6 +8,26 @@ using BysideAgent.Models;
 namespace BysideAgent.Services;
 
 /// <summary>
+/// 音频会话通知回调 - 用于监听新的音频会话创建事件
+/// </summary>
+internal class AudioSessionNotification : IAudioSessionNotification
+{
+    private readonly Action _onSessionCreated;
+
+    public AudioSessionNotification(Action onSessionCreated)
+    {
+        _onSessionCreated = onSessionCreated;
+    }
+
+    public int OnSessionCreated(IAudioSessionControl newSession)
+    {
+        Console.WriteLine("[AudioService] 检测到新的音频会话创建");
+        _onSessionCreated?.Invoke();
+        return 0; // S_OK
+    }
+}
+
+/// <summary>
 /// 音频服务 - 管理系统音频会话和音量控制
 /// </summary>
 public class AudioService : IDisposable
@@ -15,11 +35,40 @@ public class AudioService : IDisposable
     private readonly MMDeviceEnumerator _deviceEnumerator;
     private MMDevice? _defaultDevice;
     private readonly Dictionary<int, string?> _iconCache = new();
+    private AudioSessionNotification? _sessionNotification;
+    private bool _sessionsChanged = true; // 标记会话列表是否有变化
 
     public AudioService()
     {
         _deviceEnumerator = new MMDeviceEnumerator();
         RefreshDefaultDevice();
+        RegisterSessionNotification();
+    }
+
+    /// <summary>
+    /// 注册音频会话通知
+    /// </summary>
+    private void RegisterSessionNotification()
+    {
+        if (_defaultDevice == null) return;
+
+        try
+        {
+            _sessionNotification = new AudioSessionNotification(() =>
+            {
+                _sessionsChanged = true;
+            });
+            _defaultDevice.AudioSessionManager.OnSessionCreated += (sender, newSession) =>
+            {
+                Console.WriteLine("[AudioService] 检测到新的音频会话创建 (事件)");
+                _sessionsChanged = true;
+            };
+            Console.WriteLine("[AudioService] 已注册音频会话通知");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[AudioService] 注册音频会话通知失败: {ex.Message}");
+        }
     }
 
     /// <summary>
@@ -38,16 +87,64 @@ public class AudioService : IDisposable
     }
 
     /// <summary>
+    /// 刷新默认音频设备以获取最新的音频会话
+    /// 只在检测到新会话创建时才刷新，避免频繁调用造成性能开销
+    /// </summary>
+    private void RefreshDefaultDeviceForSessions()
+    {
+        // 如果没有检测到新会话且设备已存在，则跳过刷新
+        if (!_sessionsChanged && _defaultDevice != null)
+        {
+            return;
+        }
+
+        try
+        {
+            Console.WriteLine("[AudioService] 刷新音频设备以获取新会话");
+            
+            // 释放旧的设备实例（如果存在）
+            // 注意：这会使之前获取的 session 引用失效
+            var oldDevice = _defaultDevice;
+            
+            // 重新获取设备实例
+            _defaultDevice = _deviceEnumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+            
+            // 重新注册会话通知
+            if (_defaultDevice != null && oldDevice != _defaultDevice)
+            {
+                try
+                {
+                    _defaultDevice.AudioSessionManager.OnSessionCreated += (sender, newSession) =>
+                    {
+                        Console.WriteLine("[AudioService] 检测到新的音频会话创建 (事件)");
+                        _sessionsChanged = true;
+                    };
+                }
+                catch { }
+            }
+            
+            _sessionsChanged = false;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[AudioService] 刷新音频设备失败: {ex.Message}");
+        }
+    }
+
+    /// <summary>
     /// 获取所有音频会话列表
     /// </summary>
     public List<AudioSessionInfo> GetAudioSessions()
     {
         var sessions = new List<AudioSessionInfo>();
 
+        // 每次获取会话时都刷新设备，以确保能获取到新创建的音频会话
+        // 这是因为 NAudio 的 Sessions 属性会缓存会话列表
+        RefreshDefaultDeviceForSessions();
+
         if (_defaultDevice == null)
         {
-            RefreshDefaultDevice();
-            if (_defaultDevice == null) return sessions;
+            return sessions;
         }
 
         try

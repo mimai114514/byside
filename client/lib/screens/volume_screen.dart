@@ -31,24 +31,12 @@ class _VolumeScreenState extends State<VolumeScreen> {
             children: [
               // 主音量
               _buildMasterVolumeCard(context, provider),
-              const SizedBox(height: 16),
-
-              // 应用音量列表
-              Text('应用音量', style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 8),
 
               if (visibleSessions.isEmpty)
-                Card(
+                const Card(
                   child: Padding(
-                    padding: const EdgeInsets.all(32),
-                    child: Center(
-                      child: Text(
-                        '暂无正在播放音频的应用',
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
+                    padding: EdgeInsets.all(32),
+                    child: Center(child: Text('暂无正在播放音频的应用')),
                   ),
                 )
               else
@@ -106,55 +94,94 @@ class _VolumeScreenState extends State<VolumeScreen> {
 
   Widget _buildMasterVolumeCard(BuildContext context, AppProvider provider) {
     return Card(
-      color: Theme.of(context).colorScheme.primaryContainer.withAlpha(77),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
+      color: Theme.of(context).colorScheme.surface,
+      elevation: 0,
+      margin: const EdgeInsets.only(bottom: 8),
+      shape: RoundedRectangleBorder(
+        side: BorderSide(
+          color: Theme.of(context).colorScheme.outlineVariant.withAlpha(80),
+        ),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: () {}, // 仅为了统一视觉效果
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+          child: Row(
+            children: [
+              // 系统音量图标
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.secondaryContainer,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(
                   Icons.speaker,
-                  color: Theme.of(context).colorScheme.primary,
+                  size: 28,
+                  color: Theme.of(context).colorScheme.onSecondaryContainer,
                 ),
-                const SizedBox(width: 12),
-                Text(
-                  '系统音量',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                IconButton(
-                  icon: Icon(
+              ),
+              const SizedBox(width: 12),
+
+              // 标题
+              const Text('系统音量', style: TextStyle(fontWeight: FontWeight.w500)),
+              const Spacer(),
+
+              // 静音按钮
+              InkWell(
+                onTap: () {
+                  // TODO: 实现主音量静音
+                },
+                borderRadius: BorderRadius.circular(16),
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: Icon(
                     provider.masterMuted ? Icons.volume_off : Icons.volume_up,
+                    size: 20,
+                    color: provider.masterMuted
+                        ? Theme.of(context).colorScheme.error
+                        : Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
-                  onPressed: () {
-                    // TODO: 实现主音量静音
-                  },
                 ),
-                Expanded(
+              ),
+
+              // 百分比
+              SizedBox(
+                width: 32,
+                child: Text(
+                  '${(provider.masterVolume * 100).round()}',
+                  textAlign: TextAlign.end,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+
+              // 滑块
+              SizedBox(
+                width: 150,
+                child: SliderTheme(
+                  data: SliderTheme.of(context).copyWith(
+                    trackHeight: 4,
+                    thumbShape: const RoundSliderThumbShape(
+                      enabledThumbRadius: 6,
+                    ),
+                    overlayShape: const RoundSliderOverlayShape(
+                      overlayRadius: 12,
+                    ),
+                  ),
                   child: Slider(
                     value: provider.masterVolume,
                     onChanged: (value) => provider.setMasterVolume(value),
                   ),
                 ),
-                SizedBox(
-                  width: 48,
-                  child: Text(
-                    '${(provider.masterVolume * 100).round()}%',
-                    textAlign: TextAlign.right,
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ],
-            ),
-          ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -171,40 +198,104 @@ class _VolumeScreenState extends State<VolumeScreen> {
     return Card(
       key: ValueKey(session.sessionId),
       margin: const EdgeInsets.only(bottom: 8),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Row(
-          children: [
-            // 应用图标
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surface,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: session.iconBase64 != null
-                  ? ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: Image.memory(
-                        base64Decode(session.iconBase64!),
-                        fit: BoxFit.cover,
-                        gaplessPlayback: true,
-                        cacheWidth: 96,
-                        cacheHeight: 96,
-                        errorBuilder: (_, __, ___) => const Icon(Icons.apps),
-                      ),
-                    )
-                  : const Icon(Icons.apps),
-            ),
-            const SizedBox(width: 12),
+      color: Theme.of(context).colorScheme.surface,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        side: BorderSide(
+          color: Theme.of(context).colorScheme.outlineVariant.withAlpha(80),
+        ),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Builder(
+        builder: (cardContext) => InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onLongPress: () async {
+            final RenderBox cardBox =
+                cardContext.findRenderObject() as RenderBox;
+            final Offset position = cardBox.localToGlobal(Offset.zero);
+            final Size size = cardBox.size;
 
-            // 应用名和音量
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+            final String? action = await showMenu<String>(
+              context: cardContext,
+              position: RelativeRect.fromLTRB(
+                position.dx,
+                position.dy + size.height,
+                position.dx + size.width,
+                position.dy + size.height,
+              ),
+              items: [
+                if (!isHidden)
+                  PopupMenuItem(
+                    value: 'pin',
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          isPinned ? Icons.push_pin_outlined : Icons.push_pin,
+                          size: 18,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(isPinned ? '取消置顶' : '置顶'),
+                      ],
+                    ),
+                  ),
+                PopupMenuItem(
+                  value: 'hide',
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        isHidden ? Icons.visibility : Icons.visibility_off,
+                        size: 18,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(isHidden ? '取消隐藏' : '隐藏'),
+                    ],
+                  ),
+                ),
+              ],
+            );
+
+            if (action != null) {
+              switch (action) {
+                case 'pin':
+                  provider.togglePinApp(session.processName);
+                  break;
+                case 'hide':
+                  provider.toggleHideApp(session.processName);
+                  break;
+              }
+            }
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+            child: Row(
+              children: [
+                // 应用图标
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: session.iconBase64 != null
+                      ? ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: Image.memory(
+                            base64Decode(session.iconBase64!),
+                            fit: BoxFit.cover,
+                            gaplessPlayback: true,
+                            errorBuilder: (_, __, ___) =>
+                                const Icon(Icons.apps, size: 28),
+                          ),
+                        )
+                      : const Icon(Icons.apps, size: 28),
+                ),
+                const SizedBox(width: 12),
+
+                // 应用名 (置顶图标)
+                Expanded(
+                  child: Row(
                     children: [
                       if (isPinned)
                         Padding(
@@ -215,7 +306,7 @@ class _VolumeScreenState extends State<VolumeScreen> {
                             color: Theme.of(context).colorScheme.primary,
                           ),
                         ),
-                      Expanded(
+                      Flexible(
                         child: Text(
                           session.displayName,
                           style: const TextStyle(fontWeight: FontWeight.w500),
@@ -225,101 +316,67 @@ class _VolumeScreenState extends State<VolumeScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: SliderTheme(
-                          data: SliderTheme.of(context).copyWith(
-                            trackHeight: 4,
-                            thumbShape: const RoundSliderThumbShape(
-                              enabledThumbRadius: 6,
-                            ),
-                          ),
-                          child: Slider(
-                            value: session.volume,
-                            onChanged: session.isMuted
-                                ? null
-                                : (value) => provider.setSessionVolume(
-                                    session.processId,
-                                    value,
-                                  ),
-                          ),
-                        ),
-                      ),
-                      SizedBox(
-                        width: 40,
-                        child: Text(
-                          '${(session.volume * 100).round()}%',
-                          textAlign: TextAlign.right,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                    ],
+                ),
+
+                // 静音按钮
+                InkWell(
+                  onTap: () => provider.setSessionMute(
+                    session.processId,
+                    !session.isMuted,
                   ),
-                ],
-              ),
-            ),
-
-            // 静音按钮
-            IconButton(
-              icon: Icon(
-                session.isMuted ? Icons.volume_off : Icons.volume_up,
-                color: session.isMuted ? Colors.red : null,
-              ),
-              onPressed: () =>
-                  provider.setSessionMute(session.processId, !session.isMuted),
-            ),
-
-            // 更多操作菜单
-            PopupMenuButton<String>(
-              icon: const Icon(Icons.more_vert),
-              onSelected: (value) {
-                switch (value) {
-                  case 'pin':
-                    provider.togglePinApp(session.processName);
-                    break;
-                  case 'hide':
-                    provider.toggleHideApp(session.processName);
-                    break;
-                }
-              },
-              itemBuilder: (context) => [
-                if (!isHidden)
-                  PopupMenuItem(
-                    value: 'pin',
-                    child: Row(
-                      children: [
-                        Icon(
-                          isPinned ? Icons.push_pin_outlined : Icons.push_pin,
-                          size: 20,
-                        ),
-                        const SizedBox(width: 12),
-                        Text(isPinned ? '取消置顶' : '置顶'),
-                      ],
+                  borderRadius: BorderRadius.circular(16),
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: Icon(
+                      session.isMuted ? Icons.volume_off : Icons.volume_up,
+                      size: 20,
+                      color: session.isMuted
+                          ? Theme.of(context).colorScheme.error
+                          : Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
-                PopupMenuItem(
-                  value: 'hide',
-                  child: Row(
-                    children: [
-                      Icon(
-                        isHidden ? Icons.visibility : Icons.visibility_off,
-                        size: 20,
+                ),
+
+                // 百分比
+                SizedBox(
+                  width: 32,
+                  child: Text(
+                    '${(session.volume * 100).round()}',
+                    textAlign: TextAlign.end,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+
+                // 滑块
+                SizedBox(
+                  width: 150,
+                  child: SliderTheme(
+                    data: SliderTheme.of(context).copyWith(
+                      trackHeight: 4,
+                      thumbShape: const RoundSliderThumbShape(
+                        enabledThumbRadius: 6,
                       ),
-                      const SizedBox(width: 12),
-                      Text(isHidden ? '取消隐藏' : '隐藏'),
-                    ],
+                      overlayShape: const RoundSliderOverlayShape(
+                        overlayRadius: 12,
+                      ),
+                    ),
+                    child: Slider(
+                      value: session.volume,
+                      onChanged: session.isMuted
+                          ? null
+                          : (value) => provider.setSessionVolume(
+                              session.processId,
+                              value,
+                            ),
+                    ),
                   ),
                 ),
               ],
             ),
-          ],
+          ),
         ),
       ),
     );

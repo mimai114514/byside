@@ -3,9 +3,11 @@ import 'package:provider/provider.dart';
 
 import '../providers/app_provider.dart';
 import 'connection_screen.dart';
-import 'volume_screen.dart';
+import 'connection_screen.dart';
 import 'media_screen.dart';
+import 'obs_screen.dart';
 import 'performance_screen.dart';
+import 'volume_screen.dart';
 
 /// 主页面 - 使用 NavigationDrawer 进行导航
 class HomeScreen extends StatefulWidget {
@@ -22,6 +24,7 @@ class _HomeScreenState extends State<HomeScreen> {
     VolumeScreen(),
     MediaScreen(),
     PerformanceScreen(),
+    ObsScreen(),
   ];
 
   @override
@@ -48,6 +51,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ActivePage.volume,
                       ActivePage.media,
                       ActivePage.performance,
+                      ActivePage.obs,
                     ];
                     provider.setActivePage(pages[index]);
                   },
@@ -81,47 +85,23 @@ class _HomeScreenState extends State<HomeScreen> {
                       selectedIcon: Icon(Icons.speed),
                       label: Text('系统性能'),
                     ),
+                    const NavigationDrawerDestination(
+                      icon: Icon(Icons.videocam_outlined),
+                      selectedIcon: Icon(Icons.videocam),
+                      label: Text('OBS 控制'),
+                    ),
 
                     // 底部断开连接按钮
                     const Spacer(),
                     Padding(
                       padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // 设备信息
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.computer,
-                                  size: 16,
-                                  color: Theme.of(context).colorScheme.primary,
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    provider.connectedDevice?.name ?? '未知设备',
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.bodySmall,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          // 断开连接按钮
-                          SizedBox(
-                            width: double.infinity,
-                            child: FilledButton.tonal(
-                              onPressed: () => provider.disconnect(),
-                              child: const Text('断开连接'),
-                            ),
-                          ),
-                        ],
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.tonalIcon(
+                          onPressed: () => provider.disconnect(),
+                          icon: const Icon(Icons.link_off),
+                          label: const Text('断开连接'),
+                        ),
                       ),
                     ),
                   ],
@@ -129,37 +109,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
 
               // 主内容区域
-              Expanded(
-                child: Column(
-                  children: [
-                    // AppBar
-                    AppBar(
-                      title: Text(['音量控制', '媒体控制', '系统性能'][_currentIndex]),
-                      actions: [
-                        IconButton(
-                          icon: const Icon(Icons.refresh),
-                          tooltip: '刷新',
-                          onPressed: () {
-                            switch (_currentIndex) {
-                              case 0:
-                                provider.refreshAudioSessions();
-                                break;
-                              case 1:
-                                provider.refreshMediaInfo();
-                                break;
-                              case 2:
-                                provider.refreshPerformance();
-                                break;
-                            }
-                          },
-                        ),
-                      ],
-                    ),
-                    // 页面内容
-                    Expanded(child: _pages[_currentIndex]),
-                  ],
-                ),
-              ),
+              Expanded(child: SafeArea(child: _pages[_currentIndex])),
             ],
           ),
         );

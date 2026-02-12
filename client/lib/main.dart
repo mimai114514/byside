@@ -18,6 +18,7 @@ class BysideApp extends StatelessWidget {
       child: MaterialApp(
         title: 'Byside',
         debugShowCheckedModeBanner: false,
+        // 浅色主题
         theme: ThemeData(
           useMaterial3: true,
           colorScheme: ColorScheme.fromSeed(
@@ -31,6 +32,22 @@ class BysideApp extends StatelessWidget {
             ),
           ),
         ),
+        // 深色主题
+        darkTheme: ThemeData(
+          useMaterial3: true,
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: Colors.lightBlue,
+            brightness: Brightness.dark,
+          ),
+          cardTheme: CardThemeData(
+            elevation: 1,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+          ),
+        ),
+        // 跟随系统主题
+        themeMode: ThemeMode.system,
         home: const HomeScreen(),
       ),
     );

@@ -6,18 +6,20 @@ import 'package:flutter/foundation.dart';
 
 import '../models/models.dart';
 import '../services/discovery_service.dart';
+import '../services/obs_service.dart';
 import '../services/websocket_service.dart';
 
 /// 连接状态枚举
 enum AppConnectionState { disconnected, discovering, connecting, connected }
 
 /// 当前活动页面
-enum ActivePage { volume, media, performance }
+enum ActivePage { volume, media, performance, obs }
 
 /// 应用状态管理
 class AppProvider extends ChangeNotifier {
   final DiscoveryService _discoveryService = DiscoveryService();
   final WebSocketService _wsService = WebSocketService();
+  final ObsService _obsService = ObsService();
 
   AppProvider() {
     // 启动时自动扫描一次（静默）
@@ -67,6 +69,12 @@ class AppProvider extends ChangeNotifier {
   // 定时器
   Timer? _pageRefreshTimer;
   Timer? _backgroundPerformanceTimer;
+  Timer? _obsStatusTimer;
+
+  // OBS 状态
+  bool _isObsConnected = false;
+  ObsStatus _obsStatus = ObsStatus();
+  String _obsUrl = ''; // IP:Port
 
   // Getters
   AppConnectionState get connectionState => _connectionState;
@@ -79,10 +87,13 @@ class AppProvider extends ChangeNotifier {
   double get masterVolume => _masterVolume;
   bool get masterMuted => _masterMuted;
 
-  /// 获取可见的音频会话（排除隐藏的，置顶的排在前面）
+  /// 获取可见的音频会话（排除隐藏的和无效的，置顶的排在前面）
   List<AudioSession> get visibleAudioSessions {
     final visible = _audioSessions
-        .where((s) => !_hiddenApps.contains(s.processName))
+        .where(
+          (s) =>
+              !_hiddenApps.contains(s.processName) && s.displayName.isNotEmpty,
+        ) // 排除没有标题的僵尸会话
         .toList();
 
     // 置顶的排在前面
@@ -140,6 +151,10 @@ class AppProvider extends ChangeNotifier {
   MediaInfo? get mediaInfo => _mediaInfo;
   Uint8List? get latestScreenshot => _latestScreenshot;
 
+  bool get isObsConnected => _isObsConnected;
+  ObsStatus get obsStatus => _obsStatus;
+  String get obsUrl => _obsUrl;
+
   // ==================== 页面切换 ====================
 
   /// 设置当前活动页面
@@ -163,6 +178,12 @@ class AppProvider extends ChangeNotifier {
         break;
       case ActivePage.performance:
         await refreshPerformance();
+        break;
+      case ActivePage.obs:
+        if (_isObsConnected) {
+          // OBS 页面刷新主要是状态同步，通过定时器或事件处理
+          await _refreshObsStatus();
+        }
         break;
     }
   }
@@ -239,6 +260,8 @@ class AppProvider extends ChangeNotifier {
     _pageRefreshTimer = null;
     _backgroundPerformanceTimer?.cancel();
     _backgroundPerformanceTimer = null;
+    _obsStatusTimer?.cancel();
+    _obsStatusTimer = null;
   }
 
   /// 重启当前页面刷新定时器
@@ -500,9 +523,130 @@ class AppProvider extends ChangeNotifier {
     }
   }
 
-  @override
+  // ==================== OBS 控制 ====================
+
+  /// 连接 OBS
+  Future<bool> connectToObs(String host, int port, {String? password}) async {
+    _obsUrl = '$host:$port';
+    final success = await _obsService.connect(host, port, password: password);
+    _isObsConnected = success;
+
+    if (success) {
+      // 监听事件
+      _obsService.eventStream.listen((event) {
+        _handleObsEvent(event);
+      });
+      // 获取初始状态
+      await _refreshObsStatus();
+      // 启动轮询定时器（用于更新时间码等）
+      _startObsStatusTimer();
+    } else {
+      _stopObsStatusTimer();
+    }
+
+    notifyListeners();
+    return success;
+  }
+
+  /// 断开 OBS
+  void disconnectObs() {
+    _obsService.disconnect();
+    _isObsConnected = false;
+    _stopObsStatusTimer();
+    notifyListeners();
+  }
+
+  void _startObsStatusTimer() {
+    _obsStatusTimer?.cancel();
+    _obsStatusTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (_isObsConnected) {
+        _refreshObsStatus();
+      }
+    });
+  }
+
+  void _stopObsStatusTimer() {
+    _obsStatusTimer?.cancel();
+    _obsStatusTimer = null;
+  }
+
+  /// 处理 OBS 事件
+  void _handleObsEvent(Map<String, dynamic> event) {
+    if (event['op'] == -1) {
+      // Disconnected event from service
+      _isObsConnected = false;
+      _stopObsStatusTimer();
+      notifyListeners();
+      return;
+    }
+
+    final d = event['d'];
+    final eventType = d['eventType'] as String?;
+
+    if (eventType == 'RecordStateChanged') {
+      final active = d['eventData']['outputActive'] as bool;
+      final state =
+          d['eventData']['outputState']
+              as String; // "OBS_WEBSOCKET_OUTPUT_STARTED", etc.
+      _obsStatus = _obsStatus.copyWith(
+        isRecording: active,
+        isRecordingPaused: state == 'OBS_WEBSOCKET_OUTPUT_PAUSED',
+      );
+      notifyListeners();
+    } else if (eventType == 'ReplayBufferStateChanged') {
+      final active = d['eventData']['outputActive'] as bool;
+      _obsStatus = _obsStatus.copyWith(isReplayBufferActive: active);
+      notifyListeners();
+    }
+  }
+
+  /// 刷新 OBS 状态
+  Future<void> _refreshObsStatus() async {
+    if (!_isObsConnected) return;
+
+    try {
+      // 获取录制状态和时间码
+      final recordRes = await _obsService.request('GetRecordStatus');
+      final recordActive = recordRes['outputActive'] as bool;
+      final recordPaused = recordRes['outputPaused'] as bool;
+      final timecode = recordRes['outputTimecode'] as String;
+
+      // 获取回录缓冲状态
+      final replayRes = await _obsService.request('GetReplayBufferStatus');
+      final replayActive = replayRes['outputActive'] as bool;
+
+      _obsStatus = _obsStatus.copyWith(
+        isRecording: recordActive,
+        isRecordingPaused: recordPaused,
+        recordTimecode: timecode,
+        isReplayBufferActive: replayActive,
+      );
+      notifyListeners();
+    } catch (e) {
+      debugPrint('刷新 OBS 状态失败: $e');
+    }
+  }
+
+  Future<void> toggleObsRecord() async {
+    if (!_isObsConnected) return;
+    await _obsService.toggleRecord();
+    _delayedRefresh(_refreshObsStatus);
+  }
+
+  Future<void> toggleObsReplayBuffer() async {
+    if (!_isObsConnected) return;
+    await _obsService.toggleReplayBuffer();
+    _delayedRefresh(_refreshObsStatus);
+  }
+
+  Future<void> saveObsReplayBuffer() async {
+    if (!_isObsConnected) return;
+    await _obsService.saveReplayBuffer();
+  }
+
   void dispose() {
     _stopTimers();
+    _obsService.dispose();
     _discoveryService.dispose();
     _wsService.dispose();
     super.dispose();
