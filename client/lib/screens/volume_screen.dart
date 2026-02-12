@@ -27,7 +27,7 @@ class _VolumeScreenState extends State<VolumeScreen> {
         return RefreshIndicator(
           onRefresh: () => provider.refreshAudioSessions(),
           child: ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(24),
             children: [
               // 主音量
               _buildMasterVolumeCard(context, provider),
@@ -107,7 +107,7 @@ class _VolumeScreenState extends State<VolumeScreen> {
         borderRadius: BorderRadius.circular(8),
         onTap: () {}, // 仅为了统一视觉效果
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Row(
             children: [
               // 系统音量图标
@@ -268,7 +268,7 @@ class _VolumeScreenState extends State<VolumeScreen> {
             }
           },
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: Row(
               children: [
                 // 应用图标

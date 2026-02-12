@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/app_provider.dart';
+import '../services/storage_service.dart';
 
 class ObsScreen extends StatefulWidget {
   const ObsScreen({super.key});
@@ -31,6 +32,15 @@ class _ObsScreenState extends State<ObsScreen> {
     _hostController = TextEditingController(text: initialHost);
     _portController = TextEditingController(text: '4455');
     _passwordController = TextEditingController();
+
+    _loadPassword();
+  }
+
+  Future<void> _loadPassword() async {
+    final password = await StorageService().getObsPassword();
+    if (password != null && mounted) {
+      _passwordController.text = password;
+    }
   }
 
   @override
@@ -59,6 +69,11 @@ class _ObsScreenState extends State<ObsScreen> {
           ScaffoldMessenger.of(
             context,
           ).showSnackBar(const SnackBar(content: Text('OBS 连接失败，请检查地址和密码')));
+        } else {
+          // 连接成功，保存密码
+          if (password.isNotEmpty) {
+            await StorageService().saveObsPassword(password);
+          }
         }
         setState(() => _isConnecting = false);
       }
@@ -79,33 +94,36 @@ class _ObsScreenState extends State<ObsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // 标题
-              Text('OBS 控制', style: Theme.of(context).textTheme.headlineSmall),
-              const SizedBox(height: 24),
-
               // 连接设置卡片
               Card(
                 child: Padding(
-                  padding: const EdgeInsets.all(16.0),
+                  padding: isConnected ? EdgeInsets.all(4) : EdgeInsets.all(20),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
-                          Icon(
-                            isConnected ? Icons.check_circle : Icons.link_off,
-                            color: isConnected ? Colors.green : Colors.grey,
+                          const SizedBox(width: 12),
+                          Container(
+                            padding: const EdgeInsets.all(8),
+                            width: 10,
+                            height: 10,
+                            decoration: BoxDecoration(
+                              color: isConnected ? Colors.green : Colors.grey,
+                              shape: BoxShape.circle,
+                            ),
                           ),
                           const SizedBox(width: 8),
                           Text(
-                            isConnected ? '已连接: ${provider.obsUrl}' : '未连接',
-                            style: Theme.of(context).textTheme.titleMedium,
+                            isConnected ? provider.obsUrl : '未连接',
+                            style: Theme.of(context).textTheme.bodyMedium,
                           ),
                           const Spacer(),
                           if (isConnected)
-                            OutlinedButton(
+                            IconButton(
                               onPressed: provider.disconnectObs,
-                              child: const Text('断开'),
+                              icon: const Icon(Icons.link_off),
+                              tooltip: '断开连接',
                             ),
                         ],
                       ),
@@ -175,7 +193,7 @@ class _ObsScreenState extends State<ObsScreen> {
                 ),
               ),
 
-              const SizedBox(height: 24),
+              const SizedBox(height: 16),
 
               // 控制区域 (仅连接后显示)
               if (isConnected) ...[
@@ -266,6 +284,17 @@ class _ObsScreenState extends State<ObsScreen> {
                               '回录缓冲',
                               style: Theme.of(context).textTheme.titleMedium,
                             ),
+                            const SizedBox(width: 8),
+                            Container(
+                              width: 10,
+                              height: 10,
+                              decoration: BoxDecoration(
+                                color: status.isReplayBufferActive
+                                    ? Colors.red
+                                    : Colors.grey,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
                             const Spacer(),
                             Switch(
                               value: status.isReplayBufferActive,
@@ -284,18 +313,6 @@ class _ObsScreenState extends State<ObsScreen> {
                             icon: const Icon(Icons.save),
                             label: const Text('保存回录 (Save Replay)'),
                           ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          status.isReplayBufferActive
-                              ? '回录缓冲已开启，随时可以保存'
-                              : '回录缓冲未开启',
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(
-                                color: status.isReplayBufferActive
-                                    ? Colors.green
-                                    : null,
-                              ),
                         ),
                       ],
                     ),
