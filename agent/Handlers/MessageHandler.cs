@@ -74,6 +74,7 @@ public class MessageHandler
 
                 // 屏幕截图
                 "capturescreen" => HandleCaptureScreen(request),
+                "capturescreentodiskandclipboard" => HandleCaptureScreenToDiskAndClipboard(request),
 
                 // 心跳
                 "ping" => HandlePing(request),
@@ -202,6 +203,19 @@ public class MessageHandler
 
         var base64 = _screenCaptureService.CaptureScreenBase64(quality);
         return CreateSuccessResponse(request.Id, "captureScreen", new { image = base64 });
+    }
+
+    private string HandleCaptureScreenToDiskAndClipboard(RequestMessage request)
+    {
+        try
+        {
+            var path = _screenCaptureService.CaptureAndSave("byside-screenshot");
+            return CreateSuccessResponse(request.Id, "captureScreenToDiskAndClipboard", new { path });
+        }
+        catch (Exception ex)
+        {
+            return CreateErrorResponse(request.Id, $"截图保存失败: {ex.Message}");
+        }
     }
 
     #endregion

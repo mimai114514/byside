@@ -94,6 +94,45 @@ class _ObsScreenState extends State<ObsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // 系统截屏
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16.0),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.camera_alt),
+                      const SizedBox(width: 8),
+                      Text(
+                        '系统截屏',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const Spacer(),
+                      FilledButton.icon(
+                        onPressed: () async {
+                          final scaffoldMessenger = ScaffoldMessenger.of(
+                            context,
+                          );
+                          final success = await provider.captureScreenToDisk();
+                          if (context.mounted) {
+                            scaffoldMessenger.showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  success ? '截图已保存到电脑并复制到剪贴板' : '截图保存失败',
+                                ),
+                              ),
+                            );
+                          }
+                        },
+                        icon: const Icon(Icons.camera),
+                        label: const Text('全屏截图'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 16),
+
               // 连接设置卡片
               Card(
                 child: Padding(

@@ -88,7 +88,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     const NavigationDrawerDestination(
                       icon: Icon(Icons.videocam_outlined),
                       selectedIcon: Icon(Icons.videocam),
-                      label: Text('OBS 控制'),
+                      label: Text('截屏录屏'),
                     ),
 
                     // 底部断开连接按钮

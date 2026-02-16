@@ -523,6 +523,22 @@ class AppProvider extends ChangeNotifier {
     }
   }
 
+  /// 截取全屏并保存到磁盘和剪贴板
+  Future<bool> captureScreenToDisk() async {
+    if (!isConnected) return false;
+
+    try {
+      final response = await _wsService.request(
+        'captureScreenToDiskAndClipboard',
+        timeout: const Duration(seconds: 10),
+      );
+      return response['success'] == true;
+    } catch (e) {
+      debugPrint('保存截图失败: $e');
+      return false;
+    }
+  }
+
   // ==================== OBS 控制 ====================
 
   /// 连接 OBS

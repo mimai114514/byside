@@ -1,6 +1,9 @@
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
+using System.Windows.Forms;
+using System.Threading;
+using System.IO;
 
 namespace BysideAgent.Services;
 
@@ -43,6 +46,47 @@ public class ScreenCaptureService
     {
         var bytes = CaptureScreen(quality);
         return Convert.ToBase64String(bytes);
+    }
+
+    /// <summary>
+    /// 捕获屏幕并保存到“图片”库中的指定文件夹，同时复制到剪贴板
+    /// </summary>
+    /// <param name="folderName">保存的文件夹名称</param>
+    /// <returns>保存的文件路径</returns>
+    public string CaptureAndSave(string folderName)
+    {
+        var screenBounds = GetPrimaryScreenBounds();
+        using var bitmap = CaptureRegion(screenBounds);
+
+        // 1. 保存到磁盘
+        var picturesDir = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
+        var saveDir = Path.Combine(picturesDir, folderName);
+        if (!Directory.Exists(saveDir))
+        {
+            Directory.CreateDirectory(saveDir);
+        }
+
+        var filename = $"Screenshot_{DateTime.Now:yyyyMMdd_HHmmss}.png";
+        var filePath = Path.Combine(saveDir, filename);
+        bitmap.Save(filePath, ImageFormat.Png);
+
+        // 2. 复制到剪贴板 (需要在 STA 线程中操作)
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                Clipboard.SetImage(bitmap);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[ScreenCapture] 剪贴板错误: {ex.Message}");
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+
+        return filePath;
     }
 
     /// <summary>
