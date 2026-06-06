@@ -12,6 +12,7 @@ class Program
 {
     private static readonly int WsPort = 19521;
     private static readonly int DiscoveryPort = 19520;
+    private static readonly int TcpSpwPort = 19522;
 
     private static AudioService? _audioService;
     private static MediaService? _mediaService;
@@ -34,12 +35,16 @@ class Program
         // 启动 WebSocket 服务器
         var server = StartWebSocketServer();
 
+        // 启动 TCP 插件同步服务
+        StartTcpServer();
+
         // 启动发现服务
         _discoveryService = new DiscoveryService(DiscoveryPort, WsPort);
         _discoveryService.Start();
 
         Console.WriteLine();
         Console.WriteLine($"[Main] WebSocket 服务已启动: ws://0.0.0.0:{WsPort}");
+        Console.WriteLine($"[Main] TCP 插件同步服务已启动: 端口 {TcpSpwPort}");
         Console.WriteLine($"[Main] UDP 发现服务已启动: 端口 {DiscoveryPort}");
         Console.WriteLine();
         Console.WriteLine("按 Ctrl+C 退出...");
@@ -100,7 +105,27 @@ class Program
     }
 
     public static readonly List<IWebSocketConnection> ActiveConnections = new();
-    public static IWebSocketConnection? SpwPluginSocket;
+    private static System.Net.Sockets.TcpClient? _spwTcpClient;
+
+    public static bool IsSpwActive => _spwTcpClient != null && _spwTcpClient.Connected;
+
+    public static void SendControlToSpw(string controlJson)
+    {
+        if (IsSpwActive)
+        {
+            try
+            {
+                var stream = _spwTcpClient!.GetStream();
+                var writer = new System.IO.StreamWriter(stream, System.Text.Encoding.UTF8) { AutoFlush = true };
+                writer.WriteLine(controlJson);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[TCP] 向 SPW 发送指令失败: {ex.Message}");
+                DisconnectSpw();
+            }
+        }
+    }
 
     public static void Broadcast(string message, IWebSocketConnection? exclude = null)
     {
@@ -123,6 +148,115 @@ class Program
         }
     }
 
+    private static void StartTcpServer()
+    {
+        var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Any, TcpSpwPort);
+        listener.Start();
+
+        Task.Run(async () =>
+        {
+            while (true)
+            {
+                try
+                {
+                    var client = await listener.AcceptTcpClientAsync();
+                    Console.WriteLine($"[TCP] SPW 插件已连接: {client.Client.RemoteEndPoint}");
+
+                    lock (ActiveConnections)
+                    {
+                        DisconnectSpw();
+                        _spwTcpClient = client;
+                    }
+
+                    _ = HandleSpwTcpConnectionAsync(client);
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"[TCP] 接受连接失败: {ex.Message}");
+                }
+            }
+        });
+    }
+
+    private static void DisconnectSpw()
+    {
+        if (_spwTcpClient != null)
+        {
+            try { _spwTcpClient.Close(); } catch {}
+            _spwTcpClient = null;
+            Console.WriteLine("[TCP] SPW 插件连接已断开");
+        }
+    }
+
+    private static async Task HandleSpwTcpConnectionAsync(System.Net.Sockets.TcpClient client)
+    {
+        try
+        {
+            using var stream = client.GetStream();
+            using var reader = new System.IO.StreamReader(stream, System.Text.Encoding.UTF8);
+
+            while (client.Connected)
+            {
+                var line = await reader.ReadLineAsync();
+                if (line == null) break;
+
+                await ProcessSpwMessageAsync(line);
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[TCP] 处理 SPW 连接异常: {ex.Message}");
+        }
+        finally
+        {
+            lock (ActiveConnections)
+            {
+                if (_spwTcpClient == client)
+                {
+                    DisconnectSpw();
+                }
+            }
+        }
+    }
+
+    private static Task ProcessSpwMessageAsync(string message)
+    {
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(message);
+            var root = doc.RootElement;
+            if (!root.TryGetProperty("action", out var actionProp)) return Task.CompletedTask;
+            var action = actionProp.GetString();
+
+            if (action == "register_spw")
+            {
+                Console.WriteLine("[TCP] 收到 SPW 插件注册请求");
+            }
+            else if (action == "spw_status" && root.TryGetProperty("payload", out var payloadProp))
+            {
+                var payloadJson = payloadProp.GetRawText();
+                var payload = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, object>>(payloadJson);
+                
+                if (payload != null)
+                {
+                    MessageHandler.LastSpwStatusData = payload;
+
+                    var msg = System.Text.Json.JsonSerializer.Serialize(new {
+                        action = "spw_status",
+                        data = payload
+                    });
+                    
+                    Broadcast(msg);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[TCP] 处理 SPW 消息时出错: {ex.Message}");
+        }
+        return Task.CompletedTask;
+    }
+
     /// <summary>
     /// 启动 WebSocket 服务器
     /// </summary>
@@ -130,7 +264,6 @@ class Program
     {
         var server = new WebSocketServer($"ws://0.0.0.0:{WsPort}");
 
-        // 配置 Fleck 日志
         FleckLog.Level = LogLevel.Warn;
 
         server.Start(socket =>
@@ -150,11 +283,6 @@ class Program
                 lock (ActiveConnections)
                 {
                     ActiveConnections.Remove(socket);
-                    if (SpwPluginSocket == socket)
-                    {
-                        SpwPluginSocket = null;
-                        Console.WriteLine("[WebSocket] SPW 插件连接已断开");
-                    }
                 }
             };
 
@@ -189,6 +317,7 @@ class Program
     private static void Cleanup()
     {
         Console.WriteLine("[Main] 正在清理资源...");
+        DisconnectSpw();
         _discoveryService?.Dispose();
         _audioService?.Dispose();
         _performanceService?.Dispose();

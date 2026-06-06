@@ -39,10 +39,21 @@ class AppProvider extends ChangeNotifier {
         _handleUnexpectedDisconnect();
       } else if (action == 'spw_status' && message['data'] != null) {
         final data = message['data'] as Map<String, dynamic>;
-        _mediaInfo = MediaInfo.fromJson({
-          ...data,
-          'isSpwActive': true,
-        });
+        
+        // 插件推送不包含也不理会封面，直接保留先前通过 SMTC 抓取到的封面
+        final existingCover = _mediaInfo?.thumbnailBase64;
+        
+        _spwMediaInfo = MediaInfo(
+          title: data['title'] ?? '',
+          artist: data['artist'] ?? '',
+          album: data['album'] ?? '',
+          isPlaying: data['isPlaying'] == true,
+          position: data['position'] ?? 0,
+          lyric: data['lyric'] ?? '',
+          translation: data['translation'] ?? '',
+          isSpwActive: true,
+          thumbnailBase64: existingCover,
+        );
         notifyListeners();
       }
     });
@@ -86,6 +97,7 @@ class AppProvider extends ChangeNotifier {
 
   // 媒体信息
   MediaInfo? _mediaInfo;
+  MediaInfo? _spwMediaInfo;
 
   // 屏幕截图
   Uint8List? _latestScreenshot;
@@ -180,6 +192,7 @@ class AppProvider extends ChangeNotifier {
   List<double> get gpuHistory => List.unmodifiable(_gpuHistory);
 
   MediaInfo? get mediaInfo => _mediaInfo;
+  MediaInfo? get spwMediaInfo => _spwMediaInfo;
   Uint8List? get latestScreenshot => _latestScreenshot;
 
   bool get isObsConnected => _isObsConnected;
@@ -217,7 +230,7 @@ class AppProvider extends ChangeNotifier {
         }
         break;
       case ActivePage.spw:
-        await refreshMediaInfo();
+        await Future.wait([refreshMediaInfo(), refreshSpwMediaInfo()]);
         break;
     }
   }
@@ -468,7 +481,9 @@ class AppProvider extends ChangeNotifier {
 
   // ==================== 媒体控制 ====================
 
-  /// 刷新媒体信息
+  // ==================== 媒体控制 ====================
+
+  /// 刷新常规媒体信息
   Future<void> refreshMediaInfo() async {
     if (!isConnected) return;
 
@@ -484,50 +499,91 @@ class AppProvider extends ChangeNotifier {
         notifyListeners();
       }
     } catch (e) {
-      debugPrint('获取媒体信息失败: $e');
+      debugPrint('获取常规媒体信息失败: $e');
     }
   }
 
-  Future<void> playPause() async {
+  /// 刷新 SPW 媒体信息
+  Future<void> refreshSpwMediaInfo() async {
     if (!isConnected) return;
-    await _wsService.request('playPause');
-    _delayedRefresh(refreshMediaInfo);
+
+    try {
+      final response = await _wsService.request('getMediaInfo', payload: {'isSpw': true});
+      if (response['success'] == true && response['data'] != null) {
+        final data = response['data'] as Map<String, dynamic>;
+        
+        // 沿用当前 _mediaInfo 的系统媒体封面
+        final existingCover = data['thumbnailBase64'] ?? _mediaInfo?.thumbnailBase64;
+        
+        _spwMediaInfo = MediaInfo.fromJson({
+          ...data,
+          if (existingCover != null) 'thumbnailBase64': existingCover,
+        });
+        notifyListeners();
+      } else {
+        _spwMediaInfo = null;
+        notifyListeners();
+      }
+    } catch (e) {
+      debugPrint('获取 SPW 媒体信息失败: $e');
+    }
   }
 
-  Future<void> nextTrack() async {
+  Future<void> playPause({bool isSpw = false}) async {
     if (!isConnected) return;
-    await _wsService.request('nextTrack');
-    // 切换曲目需要更长的延迟
-    Future.delayed(const Duration(milliseconds: 500), refreshMediaInfo);
+    await _wsService.request('playPause', payload: {'isSpw': isSpw});
+    if (isSpw) {
+      _delayedRefresh(refreshSpwMediaInfo);
+    } else {
+      _delayedRefresh(refreshMediaInfo);
+    }
   }
 
-  Future<void> previousTrack() async {
+  Future<void> nextTrack({bool isSpw = false}) async {
     if (!isConnected) return;
-    await _wsService.request('previousTrack');
-    Future.delayed(const Duration(milliseconds: 500), refreshMediaInfo);
+    await _wsService.request('nextTrack', payload: {'isSpw': isSpw});
+    if (isSpw) {
+      Future.delayed(const Duration(milliseconds: 500), refreshSpwMediaInfo);
+    } else {
+      Future.delayed(const Duration(milliseconds: 500), refreshMediaInfo);
+    }
   }
 
-  Future<void> stop() async {
+  Future<void> previousTrack({bool isSpw = false}) async {
     if (!isConnected) return;
-    await _wsService.request('stop');
-    _delayedRefresh(refreshMediaInfo);
+    await _wsService.request('previousTrack', payload: {'isSpw': isSpw});
+    if (isSpw) {
+      Future.delayed(const Duration(milliseconds: 500), refreshSpwMediaInfo);
+    } else {
+      Future.delayed(const Duration(milliseconds: 500), refreshMediaInfo);
+    }
+  }
+
+  Future<void> stop({bool isSpw = false}) async {
+    if (!isConnected) return;
+    await _wsService.request('stop', payload: {'isSpw': isSpw});
+    if (isSpw) {
+      _delayedRefresh(refreshSpwMediaInfo);
+    } else {
+      _delayedRefresh(refreshMediaInfo);
+    }
   }
 
   Future<void> seekTo(int positionMs) async {
     if (!isConnected) return;
     try {
       await _wsService.request('seekTo', payload: {'position': positionMs});
-      if (_mediaInfo != null) {
-        _mediaInfo = MediaInfo(
-          title: _mediaInfo!.title,
-          artist: _mediaInfo!.artist,
-          album: _mediaInfo!.album,
-          thumbnailBase64: _mediaInfo!.thumbnailBase64,
-          isPlaying: _mediaInfo!.isPlaying,
-          lyric: _mediaInfo!.lyric,
-          translation: _mediaInfo!.translation,
+      if (_spwMediaInfo != null) {
+        _spwMediaInfo = MediaInfo(
+          title: _spwMediaInfo!.title,
+          artist: _spwMediaInfo!.artist,
+          album: _spwMediaInfo!.album,
+          thumbnailBase64: _spwMediaInfo!.thumbnailBase64,
+          isPlaying: _spwMediaInfo!.isPlaying,
+          lyric: _spwMediaInfo!.lyric,
+          translation: _spwMediaInfo!.translation,
           position: positionMs,
-          isSpwActive: _mediaInfo!.isSpwActive,
+          isSpwActive: _spwMediaInfo!.isSpwActive,
         );
         notifyListeners();
       }

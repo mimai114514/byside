@@ -5,20 +5,23 @@ package com.xuncorp.workshop.byside
 import com.xuncorp.spw.workshop.api.PluginContext
 import com.xuncorp.spw.workshop.api.SpwPlugin
 import com.xuncorp.spw.workshop.api.WorkshopApi
-import org.java_websocket.client.WebSocketClient
-import org.java_websocket.handshake.ServerHandshake
-import java.net.URI
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.io.OutputStreamWriter
+import java.io.PrintWriter
+import java.net.Socket
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 class MainPlugin(pluginContext: PluginContext) : SpwPlugin(pluginContext) {
     
     companion object {
-        private const val AGENT_WS_URL = "ws://127.0.0.1:19521"
+        private const val AGENT_HOST = "127.0.0.1"
+        private const val AGENT_TCP_PORT = 19522
         private val scheduler = Executors.newSingleThreadScheduledExecutor()
         
         @Volatile
-        var client: BysideWebSocketClient? = null
+        var client: BysideTcpClient? = null
         
         @Volatile
         private var isRunning = false
@@ -30,11 +33,7 @@ class MainPlugin(pluginContext: PluginContext) : SpwPlugin(pluginContext) {
 
         fun stopConnectLoop() {
             isRunning = false
-            try {
-                client?.close()
-            } catch (e: Exception) {
-                // ignore
-            }
+            client?.close()
             client = null
         }
 
@@ -42,23 +41,25 @@ class MainPlugin(pluginContext: PluginContext) : SpwPlugin(pluginContext) {
             if (!isRunning) return
             
             try {
-                val newClient = BysideWebSocketClient(URI(AGENT_WS_URL))
+                val newClient = BysideTcpClient(AGENT_HOST, AGENT_TCP_PORT)
                 client = newClient
-                newClient.connect()
+                newClient.start()
             } catch (e: Exception) {
-                println("[BySidePlugin] 连接初始化失败: ${e.message}，5秒后重试")
+                println("[BySidePlugin] 连接初始化异常: ${e.message}")
+                scheduleReconnect()
+            }
+        }
+
+        fun scheduleReconnect() {
+            if (isRunning) {
                 scheduler.schedule({ connect() }, 5, TimeUnit.SECONDS)
             }
         }
 
         fun sendMessage(json: String) {
             val c = client
-            if (c != null && c.isOpen) {
-                try {
-                    c.send(json)
-                } catch (e: Exception) {
-                    println("[BySidePlugin] 发送消息失败: ${e.message}")
-                }
+            if (c != null && c.isConnected) {
+                c.send(json)
             }
         }
     }
@@ -82,20 +83,96 @@ class MainPlugin(pluginContext: PluginContext) : SpwPlugin(pluginContext) {
     }
 }
 
-class BysideWebSocketClient(serverUri: URI) : WebSocketClient(serverUri) {
+class BysideTcpClient(private val host: String, private val port: Int) {
+    private var socket: Socket? = null
+    private var writer: PrintWriter? = null
+    private var reader: BufferedReader? = null
     
-    override fun onOpen(handshakedata: ServerHandshake?) {
-        println("[BySidePlugin] 成功连接至 BySide Agent")
-        sendRegisterMessage()
+    @Volatile
+    var isConnected = false
+        private set
+
+    private val readThread = Thread {
         try {
-            PlaybackExtension.sendStatusUpdate()
+            val inStream = socket?.getInputStream() ?: return@Thread
+            reader = BufferedReader(InputStreamReader(inStream, "UTF-8"))
+            
+            while (isConnected) {
+                val line = reader?.readLine() ?: break
+                handleMessage(line)
+            }
         } catch (e: Exception) {
-            println("[BySidePlugin] 初始化上报状态失败: ${e.message}")
+            println("[BySidePlugin] TCP读取线程异常: ${e.message}")
+        } finally {
+            close()
         }
     }
 
-    override fun onMessage(message: String?) {
-        if (message == null) return
+    fun start() {
+        Thread {
+            try {
+                socket = Socket(host, port)
+                writer = PrintWriter(OutputStreamWriter(socket!!.getOutputStream(), "UTF-8"), true)
+                isConnected = true
+                println("[BySidePlugin] 成功通过 TCP 连接至 BySide Agent")
+                
+                // 启动读取线程
+                readThread.start()
+                
+                // 立即注册并上报当前状态
+                sendRegisterMessage()
+                try {
+                    PlaybackExtension.sendStatusUpdate()
+                } catch (e: Exception) {
+                    println("[BySidePlugin] 初始化状态同步失败: ${e.message}")
+                }
+            } catch (e: Exception) {
+                println("[BySidePlugin] TCP连接建立失败: ${e.message}")
+                close()
+            }
+        }.start()
+    }
+
+    fun send(json: String) {
+        Thread {
+            try {
+                writer?.println(json)
+            } catch (e: Exception) {
+                println("[BySidePlugin] 发送消息失败: ${e.message}")
+            }
+        }.start()
+    }
+
+    fun close() {
+        isConnected = false
+        try {
+            socket?.close()
+        } catch (e: Exception) {}
+        try {
+            reader?.close()
+        } catch (e: Exception) {}
+        try {
+            writer?.close()
+        } catch (e: Exception) {}
+        
+        triggerReconnection()
+    }
+
+    private fun triggerReconnection() {
+        synchronized(MainPlugin::class.java) {
+            if (MainPlugin.client == this) {
+                MainPlugin.client = null
+                println("[BySidePlugin] 与 Agent TCP 连接已断开或连接失败，5秒后重试")
+                MainPlugin.scheduleReconnect()
+            }
+        }
+    }
+
+    private fun sendRegisterMessage() {
+        send("""{"action":"register_spw","payload":{}}""")
+    }
+
+    private fun handleMessage(message: String) {
         try {
             val action = extractAction(message) ?: return
             println("[BySidePlugin] 收到来自 BySide Agent 的指令: $action")
@@ -120,27 +197,6 @@ class BysideWebSocketClient(serverUri: URI) : WebSocketClient(serverUri) {
             }
         } catch (e: Exception) {
             println("[BySidePlugin] 处理 BySide 指令时出错: ${e.message}")
-        }
-    }
-
-    override fun onClose(code: Int, reason: String?, remote: Boolean) {
-        println("[BySidePlugin] 与 Agent 连接断开: code=$code, reason=$reason. 5秒后重试")
-        MainPlugin.client = null
-        Executors.newSingleThreadScheduledExecutor().schedule({
-            MainPlugin.connect()
-        }, 5, TimeUnit.SECONDS)
-    }
-
-    override fun onError(ex: Exception?) {
-        println("[BySidePlugin] 连接发生错误: ${ex?.message}")
-    }
-
-    private fun sendRegisterMessage() {
-        val registerJson = """{"action":"register_spw","payload":{}}"""
-        try {
-            send(registerJson)
-        } catch (e: Exception) {
-            println("[BySidePlugin] 发送注册消息失败: ${e.message}")
         }
     }
 

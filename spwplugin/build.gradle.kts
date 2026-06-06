@@ -12,7 +12,6 @@ repositories {
 dependencies {
     compileOnly(libs.spw.workshop.api)
     kapt(libs.spw.workshop.api)
-    implementation(libs.java.websocket)
 }
 
 java {
@@ -21,12 +20,6 @@ java {
 }
 
 tasks.named<Jar>("jar") {
-    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
-    from(configurations.runtimeClasspath.get().map { file ->
-        if (file.isDirectory) file else zipTree(file).matching {
-            exclude("META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA")
-        }
-    })
     manifest {
         attributes["Plugin-Class"] = "com.xuncorp.workshop.byside.MainPlugin"
         attributes["Plugin-Id"] = "byside-spw-plugin"

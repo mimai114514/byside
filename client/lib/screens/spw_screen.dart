@@ -12,7 +12,7 @@ class SpwScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Consumer<AppProvider>(
       builder: (context, provider, _) {
-        final mediaInfo = provider.mediaInfo;
+        final mediaInfo = provider.spwMediaInfo;
 
         return LayoutBuilder(
           builder: (context, constraints) {
@@ -306,7 +306,7 @@ class SpwScreen extends StatelessWidget {
           context,
           icon: Icons.skip_previous,
           size: 56,
-          onPressed: () => provider.previousTrack(),
+          onPressed: () => provider.previousTrack(isSpw: true),
         ),
         const SizedBox(width: 24),
         _buildControlButton(
@@ -314,14 +314,14 @@ class SpwScreen extends StatelessWidget {
           icon: mediaInfo?.isPlaying == true ? Icons.pause : Icons.play_arrow,
           size: 80,
           isPrimary: true,
-          onPressed: () => provider.playPause(),
+          onPressed: () => provider.playPause(isSpw: true),
         ),
         const SizedBox(width: 24),
         _buildControlButton(
           context,
           icon: Icons.skip_next,
           size: 56,
-          onPressed: () => provider.nextTrack(),
+          onPressed: () => provider.nextTrack(isSpw: true),
         ),
       ],
     );
