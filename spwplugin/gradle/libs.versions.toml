@@ -1,0 +1,7 @@
+[versions]
+spw-workshop-api = "0.1.0-dev14"
+java-websocket = "1.5.7"
+
+[libraries]
+spw-workshop-api = { group = "com.github.Moriafly", name = "spw-workshop-api", version.ref = "spw-workshop-api" }
+java-websocket = { group = "org.java-websocket", name = "Java-WebSocket", version.ref = "java-websocket" }

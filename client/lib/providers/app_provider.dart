@@ -13,15 +13,40 @@ import '../services/websocket_service.dart';
 enum AppConnectionState { disconnected, discovering, connecting, connected }
 
 /// 当前活动页面
-enum ActivePage { volume, media, performance, obs }
+enum ActivePage { volume, media, performance, obs, spw }
 
 /// 应用状态管理
 class AppProvider extends ChangeNotifier {
   final DiscoveryService _discoveryService = DiscoveryService();
   final WebSocketService _wsService = WebSocketService();
   final ObsService _obsService = ObsService();
+  StreamSubscription<DiscoveredDevice>? _deviceSub;
+  StreamSubscription<Map<String, dynamic>>? _messageSub;
 
   AppProvider() {
+    // 监听设备流，实时更新发现的设备
+    _deviceSub = _discoveryService.deviceStream.listen((device) {
+      if (!_discoveredDevices.any((d) => d.ip == device.ip)) {
+        _discoveredDevices.add(device);
+        notifyListeners();
+      }
+    });
+
+    // 监听来自 Agent 的广播与推送
+    _messageSub = _wsService.messageStream.listen((message) {
+      final action = message['action'] as String?;
+      if (action == 'connection_closed') {
+        _handleUnexpectedDisconnect();
+      } else if (action == 'spw_status' && message['data'] != null) {
+        final data = message['data'] as Map<String, dynamic>;
+        _mediaInfo = MediaInfo.fromJson({
+          ...data,
+          'isSpwActive': true,
+        });
+        notifyListeners();
+      }
+    });
+
     // 启动时自动扫描一次（静默）
     _autoDiscover();
   }
@@ -29,8 +54,7 @@ class AppProvider extends ChangeNotifier {
   /// 静默自动发现（不更新状态为 discovering）
   Future<void> _autoDiscover() async {
     try {
-      _discoveredDevices = await _discoveryService.discoverDevices();
-      notifyListeners();
+      await _discoveryService.discoverDevices();
     } catch (e) {
       debugPrint('自动发现失败: $e');
     }
@@ -75,6 +99,13 @@ class AppProvider extends ChangeNotifier {
   bool _isObsConnected = false;
   ObsStatus _obsStatus = ObsStatus();
   String _obsUrl = ''; // IP:Port
+
+  // 连接异常断开标记
+  bool _wasConnectionLost = false;
+  bool get wasConnectionLost => _wasConnectionLost;
+  void clearConnectionLost() {
+    _wasConnectionLost = false;
+  }
 
   // Getters
   AppConnectionState get connectionState => _connectionState;
@@ -185,6 +216,9 @@ class AppProvider extends ChangeNotifier {
           await _refreshObsStatus();
         }
         break;
+      case ActivePage.spw:
+        await refreshMediaInfo();
+        break;
     }
   }
 
@@ -197,7 +231,7 @@ class AppProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      _discoveredDevices = await _discoveryService.discoverDevices();
+      await _discoveryService.discoverDevices();
     } catch (e) {
       debugPrint('发现设备失败: $e');
     }
@@ -216,6 +250,7 @@ class AppProvider extends ChangeNotifier {
     if (success) {
       _connectionState = AppConnectionState.connected;
       _connectedDevice = device;
+      _wasConnectionLost = false;
       _startTimers();
       // 初始刷新当前页面
       await _refreshCurrentPage();
@@ -478,6 +513,29 @@ class AppProvider extends ChangeNotifier {
     _delayedRefresh(refreshMediaInfo);
   }
 
+  Future<void> seekTo(int positionMs) async {
+    if (!isConnected) return;
+    try {
+      await _wsService.request('seekTo', payload: {'position': positionMs});
+      if (_mediaInfo != null) {
+        _mediaInfo = MediaInfo(
+          title: _mediaInfo!.title,
+          artist: _mediaInfo!.artist,
+          album: _mediaInfo!.album,
+          thumbnailBase64: _mediaInfo!.thumbnailBase64,
+          isPlaying: _mediaInfo!.isPlaying,
+          lyric: _mediaInfo!.lyric,
+          translation: _mediaInfo!.translation,
+          position: positionMs,
+          isSpwActive: _mediaInfo!.isSpwActive,
+        );
+        notifyListeners();
+      }
+    } catch (e) {
+      debugPrint('进度跳转失败: $e');
+    }
+  }
+
   // ==================== 性能监控 ====================
 
   /// 刷新性能信息
@@ -660,9 +718,17 @@ class AppProvider extends ChangeNotifier {
     await _obsService.saveReplayBuffer();
   }
 
+  void _handleUnexpectedDisconnect() {
+    disconnect();
+    _wasConnectionLost = true;
+    notifyListeners();
+  }
+
   void dispose() {
     _stopTimers();
     _obsService.dispose();
+    _deviceSub?.cancel();
+    _messageSub?.cancel();
     _discoveryService.dispose();
     _wsService.dispose();
     super.dispose();

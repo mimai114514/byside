@@ -4,8 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/app_provider.dart';
+import '../models/models.dart';
 
-/// 媒体控制页面
+/// 媒体控制页面 - 仅显示系统常规媒体会话，不包含 SPW 特有歌词逻辑
 class MediaScreen extends StatelessWidget {
   const MediaScreen({super.key});
 
@@ -29,9 +30,7 @@ class MediaScreen extends StatelessWidget {
                       ? LinearGradient(
                           colors: [
                             Theme.of(context).colorScheme.primary.withAlpha(77),
-                            Theme.of(
-                              context,
-                            ).colorScheme.secondary.withAlpha(77),
+                            Theme.of(context).colorScheme.secondary.withAlpha(77),
                           ],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
@@ -40,9 +39,7 @@ class MediaScreen extends StatelessWidget {
                   borderRadius: BorderRadius.circular(16),
                   boxShadow: [
                     BoxShadow(
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.primary.withAlpha(51),
+                      color: Theme.of(context).colorScheme.primary.withAlpha(51),
                       blurRadius: 20,
                       spreadRadius: 2,
                     ),
@@ -55,7 +52,7 @@ class MediaScreen extends StatelessWidget {
                           base64Decode(mediaInfo!.thumbnailBase64!),
                           fit: BoxFit.cover,
                           gaplessPlayback: true,
-                          errorBuilder: (_, __, ___) =>
+                          errorBuilder: (context, error, stackTrace) =>
                               _buildPlaceholderIcon(context),
                         )
                       : _buildPlaceholderIcon(context),
@@ -67,9 +64,10 @@ class MediaScreen extends StatelessWidget {
               if (mediaInfo != null && mediaInfo.hasInfo) ...[
                 Text(
                   mediaInfo.title.isNotEmpty ? mediaInfo.title : '未知曲目',
-                  style: Theme.of(
-                    context,
-                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleLarge
+                      ?.copyWith(fontWeight: FontWeight.bold),
                   textAlign: TextAlign.center,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -79,8 +77,8 @@ class MediaScreen extends StatelessWidget {
                   Text(
                     mediaInfo.artist,
                     style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
                     textAlign: TextAlign.center,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -90,8 +88,8 @@ class MediaScreen extends StatelessWidget {
                 Text(
                   '暂无播放内容',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                 ),
               ],
               const SizedBox(height: 32),

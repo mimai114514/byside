@@ -1,4 +1,4 @@
-﻿using Fleck;
+using Fleck;
 using BysideAgent.Services;
 using BysideAgent.Handlers;
 
@@ -99,6 +99,30 @@ class Program
         Console.WriteLine("  ✓ 消息处理器");
     }
 
+    public static readonly List<IWebSocketConnection> ActiveConnections = new();
+    public static IWebSocketConnection? SpwPluginSocket;
+
+    public static void Broadcast(string message, IWebSocketConnection? exclude = null)
+    {
+        lock (ActiveConnections)
+        {
+            foreach (var conn in ActiveConnections)
+            {
+                if (conn != exclude && conn.IsAvailable)
+                {
+                    try
+                    {
+                        conn.Send(message);
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.WriteLine($"[WebSocket] 广播消息失败: {ex.Message}");
+                    }
+                }
+            }
+        }
+    }
+
     /// <summary>
     /// 启动 WebSocket 服务器
     /// </summary>
@@ -114,11 +138,24 @@ class Program
             socket.OnOpen = () =>
             {
                 Console.WriteLine($"[WebSocket] 客户端已连接: {socket.ConnectionInfo.ClientIpAddress}");
+                lock (ActiveConnections)
+                {
+                    ActiveConnections.Add(socket);
+                }
             };
 
             socket.OnClose = () =>
             {
                 Console.WriteLine($"[WebSocket] 客户端已断开: {socket.ConnectionInfo.ClientIpAddress}");
+                lock (ActiveConnections)
+                {
+                    ActiveConnections.Remove(socket);
+                    if (SpwPluginSocket == socket)
+                    {
+                        SpwPluginSocket = null;
+                        Console.WriteLine("[WebSocket] SPW 插件连接已断开");
+                    }
+                }
             };
 
             socket.OnMessage = async message =>
@@ -126,7 +163,10 @@ class Program
                 try
                 {
                     var response = await _messageHandler!.HandleMessage(message, socket);
-                    await socket.Send(response);
+                    if (!string.IsNullOrEmpty(response))
+                    {
+                        await socket.Send(response);
+                    }
                 }
                 catch (Exception ex)
                 {

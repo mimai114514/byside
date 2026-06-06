@@ -27,7 +27,7 @@ class AudioSession {
       processName: json['processName'] ?? '',
       displayName: json['displayName'] ?? '',
       volume: (json['volume'] ?? 0).toDouble(),
-      isMuted: json['isMuted'] ?? false,
+      isMuted: json['isMuted'] == true,
       iconBase64: json['iconBase64'],
     );
   }
@@ -113,6 +113,10 @@ class MediaInfo {
   final String album;
   final String? thumbnailBase64;
   final bool isPlaying;
+  final String lyric;
+  final String translation;
+  final int position;
+  final bool isSpwActive;
 
   MediaInfo({
     required this.title,
@@ -120,6 +124,10 @@ class MediaInfo {
     required this.album,
     this.thumbnailBase64,
     required this.isPlaying,
+    this.lyric = '',
+    this.translation = '',
+    this.position = 0,
+    this.isSpwActive = false,
   });
 
   factory MediaInfo.fromJson(Map<String, dynamic> json) {
@@ -128,7 +136,11 @@ class MediaInfo {
       artist: json['artist'] ?? '',
       album: json['album'] ?? '',
       thumbnailBase64: json['thumbnailBase64'],
-      isPlaying: json['isPlaying'] ?? false,
+      isPlaying: json['isPlaying'] == true,
+      lyric: json['lyric'] ?? '',
+      translation: json['translation'] ?? '',
+      position: json['position'] ?? 0,
+      isSpwActive: json['isSpwActive'] == true,
     );
   }
 

@@ -3,8 +3,8 @@ import 'package:provider/provider.dart';
 
 import '../providers/app_provider.dart';
 import 'connection_screen.dart';
-import 'connection_screen.dart';
 import 'media_screen.dart';
+import 'spw_screen.dart';
 import 'obs_screen.dart';
 import 'performance_screen.dart';
 import 'volume_screen.dart';
@@ -23,6 +23,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final List<Widget> _pages = const [
     VolumeScreen(),
     MediaScreen(),
+    SpwScreen(),
     PerformanceScreen(),
     ObsScreen(),
   ];
@@ -50,6 +51,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     final pages = [
                       ActivePage.volume,
                       ActivePage.media,
+                      ActivePage.spw,
                       ActivePage.performance,
                       ActivePage.obs,
                     ];
@@ -79,6 +81,11 @@ class _HomeScreenState extends State<HomeScreen> {
                       icon: Icon(Icons.music_note_outlined),
                       selectedIcon: Icon(Icons.music_note),
                       label: Text('媒体控制'),
+                    ),
+                    const NavigationDrawerDestination(
+                      icon: Icon(Icons.music_video_outlined),
+                      selectedIcon: Icon(Icons.music_video),
+                      label: Text('椒盐音乐'),
                     ),
                     const NavigationDrawerDestination(
                       icon: Icon(Icons.speed_outlined),

@@ -16,6 +16,8 @@ public class MessageHandler
     private readonly PerformanceService _performanceService;
     private readonly ScreenCaptureService _screenCaptureService;
 
+    private static object? _lastSpwStatusData = null;
+
     private readonly JsonSerializerOptions _jsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -61,13 +63,18 @@ public class MessageHandler
                 "setmastervolume" => HandleSetMasterVolume(request),
 
                 // 媒体控制
-                "playpause" => HandleMediaControl(request, () => _mediaService.PlayPause()),
-                "nexttrack" => HandleMediaControl(request, () => _mediaService.NextTrack()),
-                "previoustrack" => HandleMediaControl(request, () => _mediaService.PreviousTrack()),
-                "stop" => HandleMediaControl(request, () => _mediaService.Stop()),
-                "volumeup" => HandleMediaControl(request, () => _mediaService.VolumeUp()),
-                "volumedown" => HandleMediaControl(request, () => _mediaService.VolumeDown()),
+                "playpause" => HandleMediaControl(request, socket, () => _mediaService.PlayPause()),
+                "nexttrack" => HandleMediaControl(request, socket, () => _mediaService.NextTrack()),
+                "previoustrack" => HandleMediaControl(request, socket, () => _mediaService.PreviousTrack()),
+                "stop" => HandleMediaControl(request, socket, () => _mediaService.Stop()),
+                "volumeup" => HandleMediaControl(request, socket, () => _mediaService.VolumeUp()),
+                "volumedown" => HandleMediaControl(request, socket, () => _mediaService.VolumeDown()),
                 "getmediainfo" => await HandleGetMediaInfo(request),
+                "seekto" => HandleSeekTo(request),
+
+                // SPW 插件连接
+                "register_spw" => HandleRegisterSpw(socket),
+                "spw_status" => HandleSpwStatus(request, socket),
 
                 // 性能监控
                 "getperformance" => HandleGetPerformance(request),
@@ -166,14 +173,91 @@ public class MessageHandler
 
     #region 媒体控制
 
-    private string HandleMediaControl(RequestMessage request, Action action)
+    private string HandleMediaControl(RequestMessage request, IWebSocketConnection socket, Action fallbackAction)
     {
-        action();
-        return CreateSuccessResponse(request.Id, request.Action, null);
+        if (Program.SpwPluginSocket != null && Program.SpwPluginSocket.IsAvailable && Program.SpwPluginSocket != socket)
+        {
+            Console.WriteLine($"[Handler] 将控制指令 {request.Action} 路由转发给 SPW 插件");
+            var controlMsg = JsonSerializer.Serialize(new { action = request.Action.ToLower() }, _jsonOptions);
+            Program.SpwPluginSocket.Send(controlMsg);
+            return CreateSuccessResponse(request.Id, request.Action, new { routedTo = "spw" });
+        }
+
+        fallbackAction();
+        return CreateSuccessResponse(request.Id, request.Action, new { routedTo = "system" });
+    }
+
+    private string HandleSeekTo(RequestMessage request)
+    {
+        if (request.Payload == null || !request.Payload.TryGetValue("position", out var posObj))
+        {
+            return CreateErrorResponse(request.Id, "缺少 position 参数");
+        }
+
+        var position = ((JsonElement)posObj).GetInt64();
+        if (Program.SpwPluginSocket != null && Program.SpwPluginSocket.IsAvailable)
+        {
+            Console.WriteLine($"[Handler] 将 seekTo ({position}ms) 路由转发给 SPW 插件");
+            var controlMsg = JsonSerializer.Serialize(new { action = "seekto", position = position }, _jsonOptions);
+            Program.SpwPluginSocket.Send(controlMsg);
+            return CreateSuccessResponse(request.Id, "seekTo", new { routedTo = "spw", position });
+        }
+
+        return CreateErrorResponse(request.Id, "SPW 插件未连接，无法跳转");
+    }
+
+    private string HandleRegisterSpw(IWebSocketConnection socket)
+    {
+        Program.SpwPluginSocket = socket;
+        Console.WriteLine("[Handler] SPW 插件已成功注册");
+        return CreateSuccessResponse(null, "register_spw", new { status = "registered" });
+    }
+
+    private string HandleSpwStatus(RequestMessage request, IWebSocketConnection socket)
+    {
+        _lastSpwStatusData = request.Payload;
+
+        // 广播当前 SPW 状态到其他所有客户端（如移动端）
+        var msg = JsonSerializer.Serialize(new {
+            action = "spw_status",
+            data = request.Payload
+        }, _jsonOptions);
+        
+        Program.Broadcast(msg, socket);
+
+        return CreateSuccessResponse(request.Id, "spw_status", new { status = "broadcasted" });
     }
 
     private async Task<string> HandleGetMediaInfo(RequestMessage request)
     {
+        if (Program.SpwPluginSocket != null && Program.SpwPluginSocket.IsAvailable)
+        {
+            if (_lastSpwStatusData != null)
+            {
+                var spwData = (Dictionary<string, object>)_lastSpwStatusData;
+                var responseData = new Dictionary<string, object>(spwData)
+                {
+                    ["isSpwActive"] = true
+                };
+                return CreateSuccessResponse(request.Id, "getMediaInfo", responseData);
+            }
+            else
+            {
+                var responseData = new Dictionary<string, object>
+                {
+                    ["title"] = "暂无播放内容",
+                    ["artist"] = "",
+                    ["album"] = "",
+                    ["isPlaying"] = false,
+                    ["position"] = 0L,
+                    ["lyric"] = "",
+                    ["translation"] = "",
+                    ["isSpwActive"] = true
+                };
+                return CreateSuccessResponse(request.Id, "getMediaInfo", responseData);
+            }
+        }
+
         var info = await _mediaInfoService.GetCurrentMediaInfoAsync();
         return CreateSuccessResponse(request.Id, "getMediaInfo", info);
     }

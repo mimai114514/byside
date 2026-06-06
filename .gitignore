@@ -43,3 +43,6 @@ obj/
 *.suo
 *.userprefs
 appsettings.Development.json
+
+# Gradle
+.gradle/

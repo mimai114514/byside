@@ -31,6 +31,29 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
         final isConnecting =
             provider.connectionState == AppConnectionState.connecting;
 
+        // 意外断开连接时弹窗提示
+        if (provider.wasConnectionLost) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (provider.wasConnectionLost) {
+              provider.clearConnectionLost();
+              showDialog(
+                context: context,
+                barrierDismissible: false,
+                builder: (context) => AlertDialog(
+                  title: const Text('连接已断开'),
+                  content: const Text('与 PC 端的 Agent 连接意外断开，请确认 Agent 是否在运行并检查网络。'),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: const Text('确定'),
+                    ),
+                  ],
+                ),
+              );
+            }
+          });
+        }
+
         return Scaffold(
           appBar: AppBar(
             title: const Text('BySide'),

@@ -14,6 +14,7 @@ class WebSocketService {
 
   bool _isConnected = false;
   String? _currentUrl;
+  bool _isActivelyDisconnecting = false;
 
   /// 是否已连接
   bool get isConnected => _isConnected;
@@ -50,10 +51,16 @@ class WebSocketService {
         onError: (error) {
           print('[WebSocket] 错误: $error');
           _isConnected = false;
+          if (!_isActivelyDisconnecting) {
+            _messageController.add({'action': 'connection_closed'});
+          }
         },
         onDone: () {
           print('[WebSocket] 连接关闭');
           _isConnected = false;
+          if (!_isActivelyDisconnecting) {
+            _messageController.add({'action': 'connection_closed'});
+          }
         },
       );
 
@@ -68,10 +75,12 @@ class WebSocketService {
 
   /// 断开连接
   void disconnect() {
+    _isActivelyDisconnecting = true;
     _channel?.sink.close();
     _channel = null;
     _isConnected = false;
     _currentUrl = null;
+    _isActivelyDisconnecting = false;
 
     // 清理待处理的请求
     for (final completer in _pendingRequests.values) {
