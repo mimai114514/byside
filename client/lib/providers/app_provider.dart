@@ -537,7 +537,9 @@ class AppProvider extends ChangeNotifier {
     if (!isConnected) return;
     await _wsService.request('playPause', payload: {'isSpw': isSpw});
     if (isSpw) {
-      _delayedRefresh(refreshSpwMediaInfo);
+      _delayedRefresh(() async {
+        await Future.wait([refreshMediaInfo(), refreshSpwMediaInfo()]);
+      });
     } else {
       _delayedRefresh(refreshMediaInfo);
     }
@@ -547,7 +549,9 @@ class AppProvider extends ChangeNotifier {
     if (!isConnected) return;
     await _wsService.request('nextTrack', payload: {'isSpw': isSpw});
     if (isSpw) {
-      Future.delayed(const Duration(milliseconds: 500), refreshSpwMediaInfo);
+      Future.delayed(const Duration(milliseconds: 500), () async {
+        await Future.wait([refreshMediaInfo(), refreshSpwMediaInfo()]);
+      });
     } else {
       Future.delayed(const Duration(milliseconds: 500), refreshMediaInfo);
     }
@@ -557,7 +561,9 @@ class AppProvider extends ChangeNotifier {
     if (!isConnected) return;
     await _wsService.request('previousTrack', payload: {'isSpw': isSpw});
     if (isSpw) {
-      Future.delayed(const Duration(milliseconds: 500), refreshSpwMediaInfo);
+      Future.delayed(const Duration(milliseconds: 500), () async {
+        await Future.wait([refreshMediaInfo(), refreshSpwMediaInfo()]);
+      });
     } else {
       Future.delayed(const Duration(milliseconds: 500), refreshMediaInfo);
     }

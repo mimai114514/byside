@@ -368,7 +368,7 @@ class SpwScreen extends StatelessWidget {
                         children: [
                           _buildTitleArtist(context, mediaInfo),
                           const SizedBox(height: 24),
-                          _buildCover(context, mediaInfo),
+                          _buildCover(context, provider.mediaInfo),
                           const SizedBox(height: 24),
                           _buildProgress(context, provider, mediaInfo),
                           const SizedBox(height: 24),
@@ -395,7 +395,7 @@ class SpwScreen extends StatelessWidget {
                       const SizedBox(height: 16),
                       _buildTitleArtist(context, mediaInfo),
                       const SizedBox(height: 24),
-                      _buildCover(context, mediaInfo),
+                      _buildCover(context, provider.mediaInfo),
                       const SizedBox(height: 24),
                       _buildProgress(context, provider, mediaInfo),
                       const SizedBox(height: 24),
