@@ -358,7 +358,7 @@ class SpwScreen extends StatelessWidget {
               return Padding(
                 padding: const EdgeInsets.all(32),
                 child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     // 左侧控制区域
                     Expanded(
@@ -399,7 +399,7 @@ class SpwScreen extends StatelessWidget {
                       const SizedBox(height: 24),
                       _buildProgress(context, provider, mediaInfo),
                       const SizedBox(height: 24),
-                      _buildLyricArea(context, mediaInfo),
+                      _buildLyricArea(context, mediaInfo, height: 350),
                       const SizedBox(height: 32),
                       _buildControls(context, provider, mediaInfo),
                       const SizedBox(height: 16),
@@ -460,8 +460,8 @@ class SpwScreen extends StatelessWidget {
           ? mediaInfo.customArtist 
           : (mediaInfo.artist.isNotEmpty ? mediaInfo.artist : '未知歌手');
 
-      return Align(
-        alignment: Alignment.centerLeft,
+      return SizedBox(
+        width: 220, // 限定宽度为 220，与封面等宽，使其在左半边整体居中时，文本左边界与封面左边界完美对齐
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -560,12 +560,12 @@ class SpwScreen extends StatelessWidget {
   }
 
   // 歌词区域
-  Widget _buildLyricArea(BuildContext context, MediaInfo? mediaInfo) {
+  Widget _buildLyricArea(BuildContext context, MediaInfo? mediaInfo, {double? height}) {
     final bool isSpw = mediaInfo?.isSpwActive ?? false;
 
     return Container(
       width: double.infinity,
-      height: 380, // 固定歌词显示区域高度
+      height: height,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 16),
       child: isSpw
           ? (mediaInfo?.lrcContent != null && mediaInfo!.lrcContent.isNotEmpty

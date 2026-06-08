@@ -79,15 +79,23 @@ class _HomeScreenState extends State<HomeScreen> {
         }
 
         return Scaffold(
-          body: SafeArea(
-            child: Column(
-              children: [
-                // 顶部悬浮胶囊导航栏
-                _buildFloatingTabBar(context, provider),
-                // 主内容区域
-                Expanded(child: _pages[_currentIndex]),
-              ],
-            ),
+          body: Column(
+            children: [
+              // 顶部悬浮胶囊导航栏，使用仅限顶部的 SafeArea 确保在全屏时充分利用顶部空间，非全屏时自动避让
+              SafeArea(
+                bottom: false,
+                left: false,
+                right: false,
+                child: _buildFloatingTabBar(context, provider),
+              ),
+              // 主内容区域，过滤掉 top 安全区，允许内容铺满整个屏幕高度
+              Expanded(
+                child: SafeArea(
+                  top: false,
+                  child: _pages[_currentIndex],
+                ),
+              ),
+            ],
           ),
         );
       },
