@@ -39,7 +39,7 @@ List<LyricLine> parseLrc(String lrcContent) {
 
   final List<_TempLyricLine> tempLines = [];
   final RegExp timeRegExp = RegExp(r'\[(\d+):(\d+)(?:\.(\d+))?\]');
-  
+
   final List<String> rawLines = const LineSplitter().convert(lrcContent);
   int originalIndex = 0;
 
@@ -52,7 +52,7 @@ List<LyricLine> parseLrc(String lrcContent) {
 
     String lrcText = line.replaceAll(timeRegExp, '').trim();
     if (lrcText.isEmpty) continue; // 过滤歌词内容为空的行
-    
+
     for (var match in timeMatches) {
       final int min = int.tryParse(match.group(1) ?? '') ?? 0;
       final int sec = int.tryParse(match.group(2) ?? '') ?? 0;
@@ -66,7 +66,11 @@ List<LyricLine> parseLrc(String lrcContent) {
           milliseconds = ms * 10;
         }
       }
-      final duration = Duration(minutes: min, seconds: sec, milliseconds: milliseconds);
+      final duration = Duration(
+        minutes: min,
+        seconds: sec,
+        milliseconds: milliseconds,
+      );
       tempLines.add(_TempLyricLine(duration, lrcText, originalIndex++));
     }
   }
@@ -81,34 +85,35 @@ List<LyricLine> parseLrc(String lrcContent) {
   // 合并重合时间戳歌词作为翻译，或者切分 /
   final List<LyricLine> mergedLines = [];
   for (var line in tempLines) {
-    if (mergedLines.isNotEmpty && mergedLines.last.startTime == line.startTime) {
+    if (mergedLines.isNotEmpty &&
+        mergedLines.last.startTime == line.startTime) {
       final last = mergedLines.last;
       if (last.text.isNotEmpty && line.text.isNotEmpty) {
-        final updatedTranslation = last.translation.isEmpty 
-            ? line.text 
+        final updatedTranslation = last.translation.isEmpty
+            ? line.text
             : '${last.translation}\n${line.text}';
-        mergedLines[mergedLines.length - 1] = last.copyWith(translation: updatedTranslation);
+        mergedLines[mergedLines.length - 1] = last.copyWith(
+          translation: updatedTranslation,
+        );
       }
     } else {
       final parts = line.text.split(' / ');
       if (parts.length >= 2) {
-        mergedLines.add(LyricLine(
-          startTime: line.startTime,
-          text: parts[0],
-          translation: parts.sublist(1).join(' / '),
-        ));
+        mergedLines.add(
+          LyricLine(
+            startTime: line.startTime,
+            text: parts[0],
+            translation: parts.sublist(1).join(' / '),
+          ),
+        );
       } else {
-        mergedLines.add(LyricLine(
-          startTime: line.startTime,
-          text: line.text,
-        ));
+        mergedLines.add(LyricLine(startTime: line.startTime, text: line.text));
       }
     }
   }
 
   return mergedLines;
 }
-
 
 /// 寻找当前进度对应的歌词行索引
 int findCurrentLyricIndex(List<LyricLine> lines, int positionMs) {
@@ -125,7 +130,11 @@ int findCurrentLyricIndex(List<LyricLine> lines, int positionMs) {
 }
 
 /// 根据 SPW 实时歌词文本和时间寻找匹配的歌词行索引
-int findLyricIndex(List<LyricLine> lines, String currentSpwLyric, int positionMs) {
+int findLyricIndex(
+  List<LyricLine> lines,
+  String currentSpwLyric,
+  int positionMs,
+) {
   if (currentSpwLyric.isEmpty || lines.isEmpty) return -1;
 
   final cleanCurrent = currentSpwLyric.trim().toLowerCase();
@@ -215,7 +224,11 @@ class _ScrollableLyricViewState extends State<ScrollableLyricView> {
     final timeIndex = findCurrentLyricIndex(_lyricLines, widget.positionMs);
 
     // 2. 基于 SPW 实时上报文本算出匹配行
-    final textIndex = findLyricIndex(_lyricLines, widget.currentSpwLyric, widget.positionMs);
+    final textIndex = findLyricIndex(
+      _lyricLines,
+      widget.currentSpwLyric,
+      widget.positionMs,
+    );
 
     int index = -1;
     if (textIndex != -1) {
@@ -250,8 +263,6 @@ class _ScrollableLyricViewState extends State<ScrollableLyricView> {
     }
   }
 
-
-
   @override
   Widget build(BuildContext context) {
     if (_lyricLines.isEmpty) {
@@ -259,8 +270,10 @@ class _ScrollableLyricViewState extends State<ScrollableLyricView> {
         child: Text(
           '无歌词数据',
           style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant.withAlpha(150),
-              ),
+            color: Theme.of(
+              context,
+            ).colorScheme.onSurfaceVariant.withAlpha(150),
+          ),
         ),
       );
     }
@@ -298,17 +311,16 @@ class _ScrollableLyricViewState extends State<ScrollableLyricView> {
                     duration: const Duration(milliseconds: 250),
                     style: isCurrent
                         ? Theme.of(context).textTheme.titleLarge!.copyWith(
-                              color: Theme.of(context).colorScheme.primary,
-                              fontWeight: FontWeight.bold,
-                            )
+                            color: Theme.of(context).colorScheme.primary,
+                            fontWeight: FontWeight.bold,
+                          )
                         : Theme.of(context).textTheme.bodyLarge!.copyWith(
-                              color: Theme.of(context).colorScheme.onSurface.withAlpha(120),
-                            ),
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurface.withAlpha(120),
+                          ),
                     textAlign: TextAlign.center,
-                    child: Text(
-                      line.text,
-                      style: const TextStyle(height: 1.3),
-                    ),
+                    child: Text(line.text, style: const TextStyle(height: 1.3)),
                   ),
                   if (line.translation.isNotEmpty) ...[
                     const SizedBox(height: 6),
@@ -316,12 +328,14 @@ class _ScrollableLyricViewState extends State<ScrollableLyricView> {
                       duration: const Duration(milliseconds: 250),
                       style: isCurrent
                           ? Theme.of(context).textTheme.titleMedium!.copyWith(
-                                color: Theme.of(context).colorScheme.secondary,
-                                fontWeight: FontWeight.bold,
-                              )
+                              color: Theme.of(context).colorScheme.secondary,
+                              fontWeight: FontWeight.bold,
+                            )
                           : Theme.of(context).textTheme.bodyMedium!.copyWith(
-                                color: Theme.of(context).colorScheme.onSurface.withAlpha(90),
-                              ),
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onSurface.withAlpha(90),
+                            ),
                       textAlign: TextAlign.center,
                       child: Text(
                         line.translation,
@@ -338,7 +352,6 @@ class _ScrollableLyricViewState extends State<ScrollableLyricView> {
     );
   }
 }
-
 
 /// 椒盐音乐 (SPW) 专属控制页面
 class SpwScreen extends StatelessWidget {
@@ -374,12 +387,9 @@ class SpwScreen extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(width: 32),
+                  const SizedBox(width: 4),
                   // 右侧歌词区域
-                  Expanded(
-                    flex: 5,
-                    child: _buildLyricArea(context, mediaInfo),
-                  ),
+                  Expanded(flex: 5, child: _buildLyricArea(context, mediaInfo)),
                 ],
               );
             } else {
@@ -453,35 +463,34 @@ class SpwScreen extends StatelessWidget {
   // 标题和艺术家
   Widget _buildTitleArtist(BuildContext context, MediaInfo? mediaInfo) {
     if (mediaInfo != null && mediaInfo.hasInfo) {
-      final artistName = mediaInfo.customArtist.isNotEmpty 
-          ? mediaInfo.customArtist 
+      final artistName = mediaInfo.customArtist.isNotEmpty
+          ? mediaInfo.customArtist
           : (mediaInfo.artist.isNotEmpty ? mediaInfo.artist : '未知歌手');
 
       return SizedBox(
         width: double.infinity, // 允许歌名和作者向两端正常自由延伸
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          padding: const EdgeInsets.symmetric(horizontal: 40),
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Text(
                 mediaInfo.title.isNotEmpty ? mediaInfo.title : '未知曲目',
-                style: Theme.of(context)
-                    .textTheme
-                    .titleLarge
-                    ?.copyWith(fontWeight: FontWeight.bold),
-                textAlign: TextAlign.left,
+                style: Theme.of(
+                  context,
+                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                textAlign: TextAlign.center,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               Text(
                 artistName,
                 style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                textAlign: TextAlign.left,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+                textAlign: TextAlign.center,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -493,20 +502,26 @@ class SpwScreen extends StatelessWidget {
       return Text(
         '暂无播放内容',
         style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
       );
     }
   }
 
   // 进度控制 Slider
-  Widget _buildProgress(BuildContext context, AppProvider provider, MediaInfo? mediaInfo) {
+  Widget _buildProgress(
+    BuildContext context,
+    AppProvider provider,
+    MediaInfo? mediaInfo,
+  ) {
     if (mediaInfo == null || !mediaInfo.isSpwActive) {
       return const SizedBox.shrink();
     }
-    
+
     final position = mediaInfo.position;
-    final duration = mediaInfo.customDuration > 0 ? mediaInfo.customDuration : 0;
+    final duration = mediaInfo.customDuration > 0
+        ? mediaInfo.customDuration
+        : 0;
     final currentPos = position > duration ? duration : position;
 
     return SizedBox(
@@ -520,7 +535,9 @@ class SpwScreen extends StatelessWidget {
               thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
               overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
               activeTrackColor: Theme.of(context).colorScheme.primary,
-              inactiveTrackColor: Theme.of(context).colorScheme.primary.withAlpha(40),
+              inactiveTrackColor: Theme.of(
+                context,
+              ).colorScheme.primary.withAlpha(40),
               thumbColor: Theme.of(context).colorScheme.primary,
             ),
             child: Slider(
@@ -543,16 +560,14 @@ class SpwScreen extends StatelessWidget {
                 Text(
                   _formatTime(currentPos),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        fontFamily: 'monospace',
-                      ),
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
                 Text(
                   _formatTime(duration),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        fontFamily: 'monospace',
-                      ),
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),
@@ -563,7 +578,11 @@ class SpwScreen extends StatelessWidget {
   }
 
   // 歌词区域
-  Widget _buildLyricArea(BuildContext context, MediaInfo? mediaInfo, {double? height}) {
+  Widget _buildLyricArea(
+    BuildContext context,
+    MediaInfo? mediaInfo, {
+    double? height,
+  }) {
     final bool isSpw = mediaInfo?.isSpwActive ?? false;
 
     return SizedBox(
@@ -571,26 +590,27 @@ class SpwScreen extends StatelessWidget {
       height: height,
       child: isSpw
           ? (mediaInfo?.lrcContent != null && mediaInfo!.lrcContent.isNotEmpty
-              ? ScrollableLyricView(
-                  lrcContent: mediaInfo.lrcContent,
-                  positionMs: mediaInfo.position,
-                  currentSpwLyric: mediaInfo.lyric,
-                )
-              : Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(
-                      mediaInfo?.lyric != null && mediaInfo!.lyric.isNotEmpty
-                          ? mediaInfo.lyric
-                          : "🎵 享受音乐...",
-                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
-                      textAlign: TextAlign.center,
+                ? ScrollableLyricView(
+                    lrcContent: mediaInfo.lrcContent,
+                    positionMs: mediaInfo.position,
+                    currentSpwLyric: mediaInfo.lyric,
+                  )
+                : Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        mediaInfo?.lyric != null && mediaInfo!.lyric.isNotEmpty
+                            ? mediaInfo.lyric
+                            : "🎵 享受音乐...",
+                        style: Theme.of(context).textTheme.headlineSmall
+                            ?.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                        textAlign: TextAlign.center,
+                      ),
                     ),
-                  ),
-                ))
+                  ))
           : Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -599,14 +619,16 @@ class SpwScreen extends StatelessWidget {
                   Icon(
                     Icons.music_video_outlined,
                     size: 40,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant.withAlpha(150),
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.onSurfaceVariant.withAlpha(150),
                   ),
                   const SizedBox(height: 12),
                   Text(
                     '等待椒盐音乐运行并连接...',
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                     textAlign: TextAlign.center,
                   ),
                 ],
@@ -617,7 +639,10 @@ class SpwScreen extends StatelessWidget {
 
   // 控制按钮
   Widget _buildControls(
-      BuildContext context, AppProvider provider, MediaInfo? mediaInfo) {
+    BuildContext context,
+    AppProvider provider,
+    MediaInfo? mediaInfo,
+  ) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
@@ -699,4 +724,3 @@ class SpwScreen extends StatelessWidget {
     return '${minutes.toString().padLeft(2, '0')}:${remainingSeconds.toString().padLeft(2, '0')}';
   }
 }
-
