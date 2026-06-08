@@ -27,3 +27,7 @@ tasks.named<Jar>("jar") {
         attributes["Plugin-Provider"] = "BySide"
     }
 }
+
+
+
+

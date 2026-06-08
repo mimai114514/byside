@@ -53,9 +53,13 @@ class AppProvider extends ChangeNotifier {
           translation: data['translation'] ?? '',
           isSpwActive: true,
           thumbnailBase64: existingCover,
+          customArtist: data['customArtist'] ?? '',
+          customDuration: data['customDuration'] ?? 0,
+          lrcContent: data['lrcContent'] ?? '',
         );
         notifyListeners();
       }
+
     });
 
     // 启动时自动扫描一次（静默）
@@ -584,6 +588,9 @@ class AppProvider extends ChangeNotifier {
           translation: _spwMediaInfo!.translation,
           position: positionMs,
           isSpwActive: _spwMediaInfo!.isSpwActive,
+          customArtist: _spwMediaInfo!.customArtist,
+          customDuration: _spwMediaInfo!.customDuration,
+          lrcContent: _spwMediaInfo!.lrcContent,
         );
         notifyListeners();
       }
@@ -591,6 +598,7 @@ class AppProvider extends ChangeNotifier {
       debugPrint('进度跳转失败: $e');
     }
   }
+
 
   // ==================== 性能监控 ====================
 

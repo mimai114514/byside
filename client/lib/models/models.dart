@@ -117,6 +117,9 @@ class MediaInfo {
   final String translation;
   final int position;
   final bool isSpwActive;
+  final String customArtist;
+  final int customDuration;
+  final String lrcContent;
 
   MediaInfo({
     required this.title,
@@ -128,6 +131,9 @@ class MediaInfo {
     this.translation = '',
     this.position = 0,
     this.isSpwActive = false,
+    this.customArtist = '',
+    this.customDuration = 0,
+    this.lrcContent = '',
   });
 
   factory MediaInfo.fromJson(Map<String, dynamic> json) {
@@ -141,11 +147,15 @@ class MediaInfo {
       translation: json['translation'] ?? '',
       position: json['position'] ?? 0,
       isSpwActive: json['isSpwActive'] == true,
+      customArtist: json['customArtist'] ?? '',
+      customDuration: json['customDuration'] ?? 0,
+      lrcContent: json['lrcContent'] ?? '',
     );
   }
 
   bool get hasInfo => title.isNotEmpty || artist.isNotEmpty;
 }
+
 
 /// OBS 状态信息
 class ObsStatus {

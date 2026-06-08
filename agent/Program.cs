@@ -219,13 +219,13 @@ class Program
         }
     }
 
-    private static Task ProcessSpwMessageAsync(string message)
+    private static async Task ProcessSpwMessageAsync(string message)
     {
         try
         {
             using var doc = System.Text.Json.JsonDocument.Parse(message);
             var root = doc.RootElement;
-            if (!root.TryGetProperty("action", out var actionProp)) return Task.CompletedTask;
+            if (!root.TryGetProperty("action", out var actionProp)) return;
             var action = actionProp.GetString();
 
             if (action == "register_spw")
@@ -239,6 +239,8 @@ class Program
                 
                 if (payload != null)
                 {
+                    await EnrichSpwPayloadWithMetadataAndLyricsAsync(payload);
+
                     MessageHandler.LastSpwStatusData = payload;
 
                     var msg = System.Text.Json.JsonSerializer.Serialize(new {
@@ -254,8 +256,127 @@ class Program
         {
             Console.WriteLine($"[TCP] 处理 SPW 消息时出错: {ex.Message}");
         }
-        return Task.CompletedTask;
     }
+
+    private static string? _lastParsedPath = null;
+    private static string _cachedCustomArtist = "";
+    private static long _cachedCustomDuration = 0;
+    private static string _cachedLrcContent = "";
+
+    private static async Task EnrichSpwPayloadWithMetadataAndLyricsAsync(Dictionary<string, object> payload)
+    {
+        string path = "";
+        if (payload.TryGetValue("path", out var pathObj))
+        {
+            if (pathObj is System.Text.Json.JsonElement elem)
+            {
+                path = elem.GetString() ?? "";
+            }
+            else
+            {
+                path = pathObj?.ToString() ?? "";
+            }
+        }
+
+        if (string.IsNullOrEmpty(path) || !System.IO.File.Exists(path))
+        {
+            payload["customArtist"] = "";
+            payload["customDuration"] = 0L;
+            payload["lrcContent"] = "";
+            return;
+        }
+
+        if (path == _lastParsedPath)
+        {
+            payload["customArtist"] = _cachedCustomArtist;
+            payload["customDuration"] = _cachedCustomDuration;
+            payload["lrcContent"] = _cachedLrcContent;
+            return;
+        }
+
+        _lastParsedPath = path;
+        _cachedCustomArtist = "";
+        _cachedCustomDuration = 0;
+        _cachedLrcContent = "";
+
+        string embeddedLyrics = "";
+
+        // 1. 通过 TagLibSharp 解析元数据和内嵌歌词
+        try
+        {
+            using (var tFile = TagLib.File.Create(path))
+            {
+                _cachedCustomArtist = tFile.Tag.FirstPerformer ?? "";
+                _cachedCustomDuration = (long)tFile.Properties.Duration.TotalMilliseconds;
+                embeddedLyrics = tFile.Tag.Lyrics ?? "";
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[TCP] TagLibSharp 解析音频元数据/内嵌歌词失败: {ex.Message}");
+        }
+
+        // 2. 尝试使用 WinRT 作进一步的元数据兜底 (如果 TagLib 读出来的歌手或时长为空)
+        if (string.IsNullOrEmpty(_cachedCustomArtist) || _cachedCustomDuration == 0)
+        {
+            try
+            {
+                var file = await Windows.Storage.StorageFile.GetFileFromPathAsync(path);
+                var musicProperties = await file.Properties.GetMusicPropertiesAsync();
+                
+                if (string.IsNullOrEmpty(_cachedCustomArtist))
+                {
+                    _cachedCustomArtist = musicProperties.Artist ?? "";
+                }
+                if (_cachedCustomDuration == 0)
+                {
+                    _cachedCustomDuration = (long)musicProperties.Duration.TotalMilliseconds;
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[TCP] WinRT 解析元数据兜底失败: {ex.Message}");
+                // NAudio 兜底时长
+                if (_cachedCustomDuration == 0)
+                {
+                    try
+                    {
+                        using var reader = new NAudio.Wave.AudioFileReader(path);
+                        _cachedCustomDuration = (long)reader.TotalTime.TotalMilliseconds;
+                    }
+                    catch (Exception nEx)
+                    {
+                        Console.WriteLine($"[TCP] NAudio 解析时长也失败: {nEx.Message}");
+                    }
+                }
+            }
+        }
+
+        // 3. 读取外部 LRC 歌词文件
+        try
+        {
+            var lrcPath = System.IO.Path.ChangeExtension(path, ".lrc");
+            if (System.IO.File.Exists(lrcPath))
+            {
+                _cachedLrcContent = await System.IO.File.ReadAllTextAsync(lrcPath, System.Text.Encoding.UTF8);
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[TCP] 读取外部歌词文件失败: {ex.Message}");
+        }
+
+        // 优先外部 LRC 歌词，如果外部 LRC 为空，则回退使用内嵌歌词
+        if (string.IsNullOrEmpty(_cachedLrcContent))
+        {
+            _cachedLrcContent = embeddedLyrics;
+        }
+
+        payload["customArtist"] = _cachedCustomArtist;
+        payload["customDuration"] = _cachedCustomDuration;
+        payload["lrcContent"] = _cachedLrcContent;
+    }
+
 
     /// <summary>
     /// 启动 WebSocket 服务器

@@ -26,6 +26,7 @@ class PlaybackExtension : PlaybackExtensionPoint {
             val title = escapeJson(media?.title ?: "")
             val artist = escapeJson(media?.artist ?: "")
             val album = escapeJson(media?.album ?: "")
+            val path = escapeJson(media?.path ?: "")
             val lyricText = escapeJson(lyric?.pureMainText ?: "")
             val transText = escapeJson(lyric?.pureSubText ?: "")
 
@@ -36,6 +37,7 @@ class PlaybackExtension : PlaybackExtensionPoint {
                         "title": "$title",
                         "artist": "$artist",
                         "album": "$album",
+                        "path": "$path",
                         "isPlaying": $isPlaying,
                         "position": $currentPosition,
                         "lyric": "$lyricText",
@@ -78,6 +80,13 @@ class PlaybackExtension : PlaybackExtensionPoint {
         sendStatusUpdate()
         return null
     }
+
+    override fun onAfterLoadLyrics(mediaItem: PlaybackExtensionPoint.MediaItem): String? {
+        PlaybackExtension.currentMediaItem = mediaItem
+        sendStatusUpdate()
+        return null
+    }
+
 
     override fun onLyricsLineUpdated(lyricsLine: PlaybackExtensionPoint.LyricsLine?) {
         PlaybackExtension.currentLyricLine = lyricsLine
