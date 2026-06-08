@@ -46,3 +46,4 @@ appsettings.Development.json
 
 # Gradle
 .gradle/
+client/devtools_options.yaml
