@@ -458,7 +458,7 @@ class SpwScreen extends StatelessWidget {
           : (mediaInfo.artist.isNotEmpty ? mediaInfo.artist : '未知歌手');
 
       return SizedBox(
-        width: 320, // 限定宽度为 320，以便歌名和作者可以更充分地正常延伸
+        width: double.infinity, // 允许歌名和作者向两端正常自由延伸
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -506,53 +506,56 @@ class SpwScreen extends StatelessWidget {
     final duration = mediaInfo.customDuration > 0 ? mediaInfo.customDuration : 0;
     final currentPos = position > duration ? duration : position;
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        SliderTheme(
-          data: SliderTheme.of(context).copyWith(
-            trackHeight: 4,
-            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
-            overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
-            activeTrackColor: Theme.of(context).colorScheme.primary,
-            inactiveTrackColor: Theme.of(context).colorScheme.primary.withAlpha(40),
-            thumbColor: Theme.of(context).colorScheme.primary,
+    return SizedBox(
+      width: 350, // 限定进度条整体长度最大为 350px
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              trackHeight: 4,
+              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+              overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+              activeTrackColor: Theme.of(context).colorScheme.primary,
+              inactiveTrackColor: Theme.of(context).colorScheme.primary.withAlpha(40),
+              thumbColor: Theme.of(context).colorScheme.primary,
+            ),
+            child: Slider(
+              value: currentPos.toDouble(),
+              min: 0.0,
+              max: duration > 0 ? duration.toDouble() : 1.0,
+              onChanged: (val) {
+                // 允许滑动动作
+              },
+              onChangeEnd: (val) {
+                provider.seekTo(val.toInt());
+              },
+            ),
           ),
-          child: Slider(
-            value: currentPos.toDouble(),
-            min: 0.0,
-            max: duration > 0 ? duration.toDouble() : 1.0,
-            onChanged: (val) {
-              // 允许滑动动作
-            },
-            onChangeEnd: (val) {
-              provider.seekTo(val.toInt());
-            },
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  _formatTime(currentPos),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        fontFamily: 'monospace',
+                      ),
+                ),
+                Text(
+                  _formatTime(duration),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        fontFamily: 'monospace',
+                      ),
+                ),
+              ],
+            ),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                _formatTime(currentPos),
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      fontFamily: 'monospace',
-                    ),
-              ),
-              Text(
-                _formatTime(duration),
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      fontFamily: 'monospace',
-                    ),
-              ),
-            ],
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 

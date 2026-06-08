@@ -83,11 +83,14 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               // 顶部悬浮胶囊导航栏，完全移除 SafeArea 以在全屏下紧贴最顶端
               _buildFloatingTabBar(context, provider),
-              // 主内容区域，过滤掉 top 安全区，允许内容铺满整个屏幕高度
+              // 主内容区域，过滤掉 top 安全区，并添加左右 8px padding
               Expanded(
                 child: SafeArea(
                   top: false,
-                  child: _pages[_currentIndex],
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: _pages[_currentIndex],
+                  ),
                 ),
               ),
             ],
@@ -103,7 +106,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Center(
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
+        padding: const EdgeInsets.symmetric(vertical: 12),
         child: Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(28),
@@ -125,7 +128,9 @@ class _HomeScreenState extends State<HomeScreen> {
               filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                color: theme.colorScheme.surfaceContainer.withValues(alpha: 0.8),
+                color: theme.colorScheme.surfaceContainer.withValues(
+                  alpha: 0.8,
+                ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -164,7 +169,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       isActive: _currentIndex == 4,
                       onTap: () => _handlePageChange(4, provider),
                     ),
-                    
+
                     // 垂直分割线
                     Container(
                       height: 20,
@@ -172,13 +177,15 @@ class _HomeScreenState extends State<HomeScreen> {
                       margin: const EdgeInsets.symmetric(horizontal: 8),
                       color: theme.colorScheme.outlineVariant.withAlpha(120),
                     ),
-                    
+
                     // 断开连接按钮
                     _ActionButton(
                       label: '断开连接',
                       icon: Icons.link_off,
                       onTap: () => provider.disconnect(),
-                      hoverColor: theme.colorScheme.errorContainer.withValues(alpha: 0.8),
+                      hoverColor: theme.colorScheme.errorContainer.withValues(
+                        alpha: 0.8,
+                      ),
                       iconColor: theme.colorScheme.error,
                     ),
                   ],
@@ -223,8 +230,8 @@ class _NavigationTabState extends State<_NavigationTab> {
     final bgColor = widget.isActive
         ? theme.colorScheme.secondaryContainer
         : (_isHovered
-            ? theme.colorScheme.onSurface.withValues(alpha: 0.08)
-            : Colors.transparent);
+              ? theme.colorScheme.onSurface.withValues(alpha: 0.08)
+              : Colors.transparent);
 
     final fgColor = widget.isActive
         ? theme.colorScheme.onSecondaryContainer
@@ -248,17 +255,15 @@ class _NavigationTabState extends State<_NavigationTab> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                widget.icon,
-                size: 18,
-                color: fgColor,
-              ),
+              Icon(widget.icon, size: 18, color: fgColor),
               const SizedBox(width: 8),
               Text(
                 widget.label,
                 style: TextStyle(
                   fontSize: 14,
-                  fontWeight: widget.isActive ? FontWeight.w600 : FontWeight.w500,
+                  fontWeight: widget.isActive
+                      ? FontWeight.w600
+                      : FontWeight.w500,
                   color: fgColor,
                 ),
               ),
@@ -297,9 +302,7 @@ class _ActionButtonState extends State<_ActionButton> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    final bgColor = _isHovered
-        ? widget.hoverColor
-        : Colors.transparent;
+    final bgColor = _isHovered ? widget.hoverColor : Colors.transparent;
 
     final fgColor = _isHovered
         ? theme.colorScheme.onErrorContainer
@@ -323,11 +326,7 @@ class _ActionButtonState extends State<_ActionButton> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                widget.icon,
-                size: 18,
-                color: fgColor,
-              ),
+              Icon(widget.icon, size: 18, color: fgColor),
               const SizedBox(width: 8),
               Text(
                 widget.label,
