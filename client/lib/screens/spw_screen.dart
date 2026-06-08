@@ -460,30 +460,34 @@ class SpwScreen extends StatelessWidget {
           ? mediaInfo.customArtist 
           : (mediaInfo.artist.isNotEmpty ? mediaInfo.artist : '未知歌手');
 
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            mediaInfo.title.isNotEmpty ? mediaInfo.title : '未知曲目',
-            style: Theme.of(context)
-                .textTheme
-                .titleLarge
-                ?.copyWith(fontWeight: FontWeight.bold),
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            artistName,
-            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ],
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              mediaInfo.title.isNotEmpty ? mediaInfo.title : '未知曲目',
+              style: Theme.of(context)
+                  .textTheme
+                  .titleLarge
+                  ?.copyWith(fontWeight: FontWeight.bold),
+              textAlign: TextAlign.left,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              artistName,
+              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+              textAlign: TextAlign.left,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
       );
     } else {
       return Text(
@@ -563,14 +567,6 @@ class SpwScreen extends StatelessWidget {
       width: double.infinity,
       height: 380, // 固定歌词显示区域高度
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 16),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainer.withAlpha(150),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: Theme.of(context).colorScheme.primary.withAlpha(30),
-          width: 1,
-        ),
-      ),
       child: isSpw
           ? (mediaInfo?.lrcContent != null && mediaInfo!.lrcContent.isNotEmpty
               ? ScrollableLyricView(

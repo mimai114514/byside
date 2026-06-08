@@ -1,5 +1,7 @@
+import 'dart:io' show Platform;
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/app_provider.dart';
@@ -45,9 +47,21 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Consumer<AppProvider>(
       builder: (context, provider, _) {
-        // 未连接时显示连接页面
+        // 未连接时显示连接页面，并恢复安卓状态栏/导航栏
         if (!provider.isConnected) {
+          try {
+            if (Platform.isAndroid) {
+              SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+            }
+          } catch (_) {}
           return const ConnectionScreen();
+        } else {
+          // 连接后进入全屏模式（安卓）
+          try {
+            if (Platform.isAndroid) {
+              SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+            }
+          } catch (_) {}
         }
 
         // 保持 UI 导航栏状态与 AppProvider 同步
