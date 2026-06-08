@@ -103,7 +103,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Center(
       child: Padding(
-        padding: const EdgeInsets.only(top: 8, bottom: 4),
+        padding: const EdgeInsets.symmetric(vertical: 4),
         child: Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(28),

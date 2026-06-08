@@ -355,35 +355,32 @@ class SpwScreen extends StatelessWidget {
             final isWide = constraints.maxWidth > 600;
 
             if (isWide) {
-              return Padding(
-                padding: const EdgeInsets.all(32),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // 左侧控制区域
-                    Expanded(
-                      flex: 4,
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          _buildTitleArtist(context, mediaInfo),
-                          const SizedBox(height: 24),
-                          _buildCover(context, provider.mediaInfo),
-                          const SizedBox(height: 24),
-                          _buildProgress(context, provider, mediaInfo),
-                          const SizedBox(height: 24),
-                          _buildControls(context, provider, mediaInfo),
-                        ],
-                      ),
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // 左侧控制区域
+                  Expanded(
+                    flex: 5,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        _buildTitleArtist(context, mediaInfo),
+                        const SizedBox(height: 24),
+                        _buildCover(context, provider.mediaInfo),
+                        const SizedBox(height: 24),
+                        _buildProgress(context, provider, mediaInfo),
+                        const SizedBox(height: 24),
+                        _buildControls(context, provider, mediaInfo),
+                      ],
                     ),
-                    const SizedBox(width: 32),
-                    // 右侧歌词区域
-                    Expanded(
-                      flex: 6,
-                      child: _buildLyricArea(context, mediaInfo),
-                    ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: 32),
+                  // 右侧歌词区域
+                  Expanded(
+                    flex: 5,
+                    child: _buildLyricArea(context, mediaInfo),
+                  ),
+                ],
               );
             } else {
               return SingleChildScrollView(
@@ -461,7 +458,7 @@ class SpwScreen extends StatelessWidget {
           : (mediaInfo.artist.isNotEmpty ? mediaInfo.artist : '未知歌手');
 
       return SizedBox(
-        width: 220, // 限定宽度为 220，与封面等宽，使其在左半边整体居中时，文本左边界与封面左边界完美对齐
+        width: 320, // 限定宽度为 320，以便歌名和作者可以更充分地正常延伸
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -563,10 +560,9 @@ class SpwScreen extends StatelessWidget {
   Widget _buildLyricArea(BuildContext context, MediaInfo? mediaInfo, {double? height}) {
     final bool isSpw = mediaInfo?.isSpwActive ?? false;
 
-    return Container(
+    return SizedBox(
       width: double.infinity,
       height: height,
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 16),
       child: isSpw
           ? (mediaInfo?.lrcContent != null && mediaInfo!.lrcContent.isNotEmpty
               ? ScrollableLyricView(
